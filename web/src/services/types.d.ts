@@ -48,7 +48,8 @@ export interface ProjectStats {
 /**
  * A registry's own count for a project, where GitHub is not where the downloads
  * happen. npm's figure is every install the registry will still answer for and
- * not strictly all-time; Docker Hub's `pull_count` is.
+ * not strictly all-time; Docker Hub's `pull_count` is; Homebrew's is installs
+ * over the last 365 days.
  */
 export interface PackageStats {
   registry: string;

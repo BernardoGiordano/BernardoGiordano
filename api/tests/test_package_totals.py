@@ -127,6 +127,10 @@ def test_a_package_that_never_polled_subtracts_nothing_it_cannot_replace(scratch
         ("npm", "some.package_name-2"),
         ("dockerhub", "library/nginx"),
         ("dockerhub", "bernardogiordano/app"),
+        ("homebrew", "wget"),
+        ("homebrew", "python@3.13"),
+        ("homebrew", "gtk+3"),
+        ("homebrew", "bernardogiordano/tap/vade"),
     ],
 )
 def test_names_a_registry_would_recognise(registry, name):
@@ -147,6 +151,10 @@ def test_names_a_registry_would_recognise(registry, name):
         # that no longer exists.
         ("npm", "Express"),
         ("npm", ""),
+        # A tap formula is `user/tap/name`; two segments is neither form.
+        ("homebrew", "bernardogiordano/vade"),
+        ("homebrew", "a/b/c/d"),
+        ("homebrew", "../../etc/passwd"),
         ("pypi", "requests"),
     ],
 )

@@ -26,16 +26,28 @@ const STATUSES = ['active', 'maintained', 'archived'];
  * The empty string is the first option and means GitHub: a select with no null
  * choice would make "published to npm" impossible to take back.
  */
-const REGISTRIES = ['', 'npm', 'dockerhub'];
+const REGISTRIES = ['', 'npm', 'dockerhub', 'homebrew'];
 
 /**
- * An npm name — `@scope/name` or `name` — or a Docker Hub `namespace/name`,
- * where an official image is `library/nginx`. One pattern for both, matching
- * what `models.registry_shaped` accepts server-side: the field cannot know which
+ * An npm name — `@scope/name` or `name` — a Docker Hub `namespace/name`, where
+ * an official image is `library/nginx`, or a Homebrew formula — `name` or
+ * `user/tap/name`. One pattern for all three, matching what
+ * `models.registry_shaped` accepts server-side: the field cannot know which
  * registry is selected, and a name the wrong registry would not recognise simply
  * fails to poll.
  */
-const PACKAGE = /^(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*(?:\/[a-z0-9][a-z0-9._-]*)?$/u;
+const PACKAGE = new RegExp(
+  [
+    '^(?:',
+    String.raw`(?:@[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9._-]*`,
+    '|',
+    String.raw`[a-z0-9][a-z0-9._-]*\/[a-z0-9][a-z0-9._-]*`,
+    '|',
+    String.raw`(?:[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9._-]*\/)?[a-z0-9][a-z0-9@._+-]*`,
+    ')$',
+  ].join(''),
+  'u',
+);
 
 /** `owner/name`, or nothing. The same rule `ProjectBody` enforces server-side. */
 const REPO = /^[A-Za-z0-9._-]+\/[A-Za-z0-9._-]+$/u;

@@ -43,6 +43,7 @@
     "closedSource": "Closed source",
     "registryNpm": "npm",
     "registryDockerhub": "Docker Hub",
+    "registryHomebrew": "Homebrew",
     "stars": {
       "one": "{count} star",
       "other": "{count} stars"
@@ -189,7 +190,7 @@
     "packageRegistryHint": "Its downloads stand in for the GitHub ones.",
     "registryNone": "GitHub releases",
     "packageName": "Package",
-    "packageNameHint": "npm: @scope/name. Docker Hub: namespace/name.",
+    "packageNameHint": "npm: @scope/name. Docker Hub: namespace/name. Homebrew: formula or user/tap/formula.",
     "role": "Role",
     "status": "Status",
     "openSource": "Open source",

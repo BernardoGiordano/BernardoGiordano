@@ -39,14 +39,6 @@
 # refused to execute it. The bundler emits `.js` for everything it writes,
 # including the two dependencies that ship as `.mjs` upstream, so the extension no
 # longer reaches this server.
-#
-# HTTP/2 is a `listen` parameter and not the `http2 on;` directive. The directive
-# is the current spelling and appeared in nginx 1.25.1; the parameter has worked
-# since 1.9.5 and is merely deprecated in the versions that have the directive.
-# Ubuntu ships 1.18 on 22.04 and 1.24 on 24.04, so the directive is `unknown
-# directive "http2"` on the server this deploys to and the parameter works
-# everywhere. On 1.25.1 or newer this warns but still serves HTTP/2; swap it for
-# `http2 on;` once the server is that new.
 
 upstream santella_api {
     server 127.0.0.1:8001;
@@ -61,8 +53,8 @@ server {
 }
 
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
     server_name www.santella.dev;
 
     ssl_certificate     /etc/letsencrypt/live/santella.dev/fullchain.pem;
@@ -72,8 +64,8 @@ server {
 }
 
 server {
-    listen 443 ssl http2;
-    listen [::]:443 ssl http2;
+    listen 443 ssl;
+    listen [::]:443 ssl;
     server_name santella.dev;
 
     ssl_certificate     /etc/letsencrypt/live/santella.dev/fullchain.pem;

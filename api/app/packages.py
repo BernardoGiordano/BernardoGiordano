@@ -19,7 +19,11 @@ NPM_API = "https://api.npmjs.org"
 NPM_REGISTRY = "https://registry.npmjs.org"
 DOCKERHUB_API = "https://hub.docker.com/v2"
 
-REGISTRIES = ("npm", "dockerhub")
+# Every formula installed at least once in the last 365 days, core and
+# third-party taps alike. The longest window Homebrew publishes.
+HOMEBREW_INSTALLS = "https://formulae.brew.sh/api/analytics/install/365d.json"
+
+REGISTRIES = ("npm", "dockerhub", "homebrew")
 
 # `@scope/name` or `name`. npm's own rule is longer than this — it also forbids
 # leading dots, uppercase and a handful of reserved words — but a name this
@@ -31,6 +35,11 @@ NPM_NAME = re.compile(r"^(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*$")
 # `library/nginx`: the short form `nginx` is a display convenience of the client
 # and not an address this endpoint answers to.
 DOCKER_NAME = re.compile(r"^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$")
+
+# A core formula is `name`, a tap formula is `user/tap/name`, both lowercase as
+# the analytics feed spells them. `@` and `+` appear in real names, such as
+# `python@3.13` and `gtk+3`.
+HOMEBREW_NAME = re.compile(r"^(?:[a-z0-9][a-z0-9-]*/[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9@._+-]*$")
 
 # The downloads range endpoint refuses a window wider than 18 months, and answers
 # a wider one with a page of zeros rather than an error — which is worth knowing,
@@ -48,6 +57,8 @@ def valid(registry: str, name: str) -> bool:
         return bool(NPM_NAME.match(name))
     if registry == "dockerhub":
         return bool(DOCKER_NAME.match(name))
+    if registry == "homebrew":
+        return bool(HOMEBREW_NAME.match(name))
     return False
 
 
@@ -127,7 +138,29 @@ def _docker_pulls(client: httpx.Client, name: str) -> int | None:
     return int(response.json().get("pull_count") or 0)
 
 
-FETCH = {"npm": _npm_downloads, "dockerhub": _docker_pulls}
+def _homebrew_installs(client: httpx.Client, name: str) -> int | None:
+    """Installs over the last 365 days, from Homebrew's public analytics.
+
+    Homebrew publishes 30, 90 and 365-day windows and nothing longer, so this
+    figure is a rolling year rather than all-time. A third-party tap has no
+    per-formula endpoint, so the whole feed is read: one request of a few
+    megabytes per formula.
+
+    The feed lists every formula with at least one install in the window. A name
+    missing from it is zero installs, which also means a misspelt name reads as
+    zero rather than as an error.
+    """
+    response = client.get(HOMEBREW_INSTALLS, headers=_headers())
+    if response.status_code != 200:
+        return None
+    for item in response.json().get("items") or []:
+        if item.get("formula") == name:
+            # Counts arrive as strings with thousands separators, "1,234".
+            return int(str(item.get("count") or "0").replace(",", ""))
+    return 0
+
+
+FETCH = {"npm": _npm_downloads, "dockerhub": _docker_pulls, "homebrew": _homebrew_installs}
 
 
 def refresh_package(connection, registry: str, name: str, force: bool = False) -> bool:
@@ -278,6 +311,14 @@ def url(registry: str, name: str) -> str:
         if namespace == "library":
             return f"https://hub.docker.com/_/{image}"
         return f"https://hub.docker.com/r/{name}"
+    if registry == "homebrew":
+        user, _, rest = name.partition("/")
+        if not rest:
+            return f"https://formulae.brew.sh/formula/{name}"
+        # formulae.brew.sh has no page for a tap formula, so the link goes to the
+        # tap, whose repository carries the `homebrew-` prefix.
+        tap = rest.partition("/")[0]
+        return f"https://github.com/{user}/homebrew-{tap}"
     return ""
 
 

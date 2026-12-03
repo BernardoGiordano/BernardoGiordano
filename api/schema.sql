@@ -127,7 +127,8 @@ CREATE TABLE IF NOT EXISTS github_stats (
 -- npm's number is not all-time and cannot be: the service answers a window of at
 -- most 18 months and keeps only a few years of them, so what is stored is the
 -- sum of the windows it would answer. Docker Hub's `pull_count` is genuinely
--- all-time. The two are added together anyway, because the alternative is two
+-- all-time. Homebrew's is installs over the last 365 days, the longest window it
+-- publishes. They are added together anyway, because the alternative is two
 -- numbers on a card that has room for one.
 CREATE TABLE IF NOT EXISTS package_stats (
   registry     VARCHAR(16)  NOT NULL,

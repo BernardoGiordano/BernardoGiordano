@@ -247,7 +247,7 @@ class ProjectBody(BaseModel):
     @field_validator("packageName")
     @classmethod
     def registry_shaped(cls, value):
-        """Checked against both registries rather than against the one this body
+        """Checked against every registry rather than against the one this body
         also carries, because a validator sees one field at a time and the pair is
         re-checked where it is used. What this stops is the only thing that
         matters here: the name is interpolated into a request path, so anything
@@ -255,7 +255,7 @@ class ProjectBody(BaseModel):
         if value in (None, ""):
             return value
         if not any(packages.valid(registry, value) for registry in packages.REGISTRIES):
-            raise ValueError("package must be an npm name or a docker namespace/name")
+            raise ValueError("package must be an npm name, a docker namespace/name or a homebrew formula")
         return value
 
     @field_validator("repo")
