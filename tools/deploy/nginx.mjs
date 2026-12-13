@@ -23,6 +23,12 @@
  * because of the guard below it -- a regex location outranks an ordinary prefix
  * one, and `/assets/app-root-*.js` must not be answered by the rule that exists
  * to 404 file-shaped paths.
+ *
+ * A prerendered document gets no location. `public/blog/a-post/index.html` would
+ * otherwise make `/blog/` a prefix that nginx answers from disk, without the head
+ * app/seo.py injects, and with a 404 for every post the build did not prerender.
+ * Its URL is a directory, so `try_files $uri @app` already sends it to the
+ * application, which picks the document.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -64,10 +70,14 @@ function block(head, lines) {
 function policy(artifactRoot) {
   const report = JSON.parse(readFileSync(resolve(artifactRoot), 'utf8'));
 
+  /** @type {Array<{ path: string, fallback: boolean }>} */
+  const documents = report.documents;
+  const prerendered = new Set(documents.filter((entry) => !entry.fallback).map((entry) => entry.path));
+
   /** @type {Map<string, { kind: 'prefix' | 'exact', cache: string }>} */
   const groups = new Map();
   for (const file of report.files) {
-    if (!file.path.startsWith('public/')) continue;
+    if (!file.path.startsWith('public/') || prerendered.has(file.path)) continue;
     const rest = file.path.slice('public/'.length);
     const slash = rest.indexOf('/');
     const kind = slash === -1 ? 'exact' : 'prefix';
@@ -126,9 +136,9 @@ function policy(artifactRoot) {
     `    # A file-shaped path that is not on disk is 404, not the shell.`,
     block(`location ~* ^/.+\\.(?:${FILE_EXTENSIONS})$`, ['try_files $uri =404;']),
     '',
-    '    # Everything else is a route, and the application answers it with index.html',
-    '    # plus the per-URL title and og: tags app/seo.py injects. Same document, so',
-    '    # the same class the artifact gives index.html.',
+    '    # Everything else is a route. The application answers it with the document the',
+    '    # build prerendered for it, or index.html, plus the per-URL title and og: tags',
+    '    # app/seo.py injects. Every document gets the class the artifact gives index.html.',
     block('location /', ['try_files $uri @app;']),
     '',
     block('location @app', [

@@ -74,6 +74,6 @@ UPLOAD_MAX_BYTES = int(os.environ.get("UPLOAD_MAX_BYTES", str(20 * 1024 * 1024))
 IMAGE_WIDTHS = (240, 480, 960, 1600)
 IMAGE_QUALITY = int(os.environ.get("IMAGE_QUALITY", "82"))
 
-# Serving the SPA from this process is the development shape. In production nginx
-# owns the static tree and only /api, /auth and /media reach here.
+# The build's public tree. Set, this process answers every navigation with the
+# document the build wrote for the URL, or the fallback, plus a per-URL head.
 WEB_ROOT = Path(os.environ["WEB_ROOT"]).resolve() if os.environ.get("WEB_ROOT") else None

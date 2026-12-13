@@ -5,17 +5,29 @@ from collections import OrderedDict
 from datetime import datetime, timezone
 from email.utils import format_datetime
 from pathlib import Path
+from typing import NamedTuple
 from xml.sax.saxutils import escape
 
 from . import config, db, media
 
-# A client-rendered page has no <title> a crawler can read and no description a
-# social card can quote. Rather than server-render the body, this injects the four
-# tags that matter into the shell's <head> per URL, and serves the two documents
-# a blog is expected to have.
+# Every document leaves the build with the same <head>, so no page has a <title>
+# a crawler can read for its URL or a description a social card can quote. This
+# injects the four tags that matter into each document's head per URL, and
+# serves the two documents a blog is expected to have. The body is the build's:
+# a prerendered route's own document, or the empty fallback.
 
 TITLE = re.compile(r"<title>.*?</title>", re.S)
 DESCRIPTION = re.compile(r'<meta name="description" content=".*?"\s*/?>', re.S)
+
+
+class Head(NamedTuple):
+    title: str
+    description: str
+    image: str | None
+
+    # The URL names a post that is not published now. Its prerendered document
+    # may still hold the post, so the URL gets the fallback instead.
+    unpublished: bool = False
 
 
 def _absolute(url: str) -> str:
@@ -48,7 +60,7 @@ def _first_paragraph(markdown: str, limit: int = 200) -> str:
     return ""
 
 
-def describe(path: str) -> tuple[str, str, str | None]:
+def describe(path: str) -> Head:
     """Title, description and image for one URL. One query at most, and a miss
     falls back to the site's own description rather than failing the page."""
     with db.connect() as connection:
@@ -64,9 +76,10 @@ def describe(path: str) -> tuple[str, str, str | None]:
                 "SELECT title, summary, body, cover_url FROM posts WHERE slug = %s AND draft = 0",
                 (match.group(1),),
             )
-            if post is not None:
-                summary = post["summary"] or _first_paragraph(post["body"])
-                return f"{post['title']} — {site_title}", summary, post["cover_url"] or avatar
+            if post is None:
+                return Head(site_title, site_description, avatar, unpublished=True)
+            summary = post["summary"] or _first_paragraph(post["body"])
+            return Head(f"{post['title']} — {site_title}", summary, post["cover_url"] or avatar)
 
         # A tagged list is titled as the blog. The tag stays out of the head
         # because it comes from the URL, and anybody can write one.
@@ -81,56 +94,84 @@ def describe(path: str) -> tuple[str, str, str | None]:
         }.get(path.rstrip("/") or "/projects")
 
         if section is not None:
-            return f"{section} — {site_title}", site_description, avatar
-        return site_title, site_description, avatar
+            return Head(f"{section} — {site_title}", site_description, avatar)
+        return Head(site_title, site_description, avatar)
 
 
-def render_shell(shell: str, path: str) -> str:
-    title, description, image = describe(path)
+def render_shell(document: str, path: str, head: Head) -> str:
     url = f"{config.SITE_ORIGIN}{path}"
-    if image:
-        image = _absolute(media.shareable(image))
+    image = _absolute(media.shareable(head.image)) if head.image else None
 
-    shell = TITLE.sub(f"<title>{html.escape(title)}</title>", shell, count=1)
-    shell = DESCRIPTION.sub(
-        f'<meta name="description" content="{html.escape(description, quote=True)}" />',
-        shell,
+    # Only the head is rewritten. A prerendered body can hold a <title> of its
+    # own, inside an inline SVG.
+    top, end, body = document.partition("</head>")
+    top = TITLE.sub(f"<title>{html.escape(head.title)}</title>", top, count=1)
+    top = DESCRIPTION.sub(
+        f'<meta name="description" content="{html.escape(head.description, quote=True)}" />',
+        top,
         count=1,
     )
-    return shell.replace("</head>", f"  {_meta(title, description, url, image)}\n  </head>", 1)
+    return f"{top}  {_meta(head.title, head.description, url, image)}\n  {end}{body}"
 
 
-# The rendered shell, kept rather than rebuilt.
+# The rendered document, kept rather than rebuilt.
 #
-# It is a pure function of three things: the bytes of index.html, the URL, and
-# the rows `describe` reads. The first changes on deploy, the third when the
-# owner edits their profile or a post, and the second is a small set — four
-# sections plus one path per published post. Every navigation used to pay a disk
-# read and a profile query for a document that had not changed since the last
-# one, at the head of a chain everything else on the page waits behind.
+# It is a pure function of three things: the bytes of the document the URL
+# picks, the URL, and the rows `describe` reads. The first changes on deploy, the
+# third when the owner edits their profile or a post, and the second is a small
+# set — four sections plus one path per published post. Every navigation used to
+# pay a disk read and a profile query for a document that had not changed since
+# the last one, at the head of a chain everything else on the page waits behind.
 #
 # Bounded and LRU because the catch-all answers every URL that is not a file, so
 # the key set is whatever anyone asks for and not only what the site links to. A
 # sweep of invented paths evicts, it does not grow.
 _SHELL_LIMIT = 256
 
-# Guards the three below together. Endpoints are sync `def`, so FastAPI runs them
+# Guards the two below together. Endpoints are sync `def`, so FastAPI runs them
 # in a worker thread and two readers really are concurrent here.
 _lock = threading.Lock()
-
-# What was read from disk, and the (mtime, size) it was read at. A deploy rsyncs
-# a new index.html and restarts this process, so the stamp is not what makes
-# production correct — development, where the file changes under a running
-# server, is.
-_source = ""
-_stamp = None
 
 # Bumped by `forget_shells`. A render that started before a write must not store
 # what it read before it, so a result is kept only if the generation it began in
 # is still current.
 _generation = 0
 
+# URL -> (document, stamp, rendered). The stamp is the (mtime, size) of the
+# document the URL picked. A deploy rsyncs new documents and restarts this
+# process, so the stamp is not what makes production correct — development,
+# where the files change under a running server, is.
 _shells = OrderedDict()
+
+# A path segment srl's build will write a document under. ADR-0144.
+SEGMENT = re.compile(r"[a-z0-9][a-z0-9._-]*")
+
+
+def _stamp(document: Path) -> tuple[int, int]:
+    info = document.stat()
+    return info.st_mtime_ns, info.st_size
+
+
+def _document(web_root: Path, path: str) -> tuple[Path, tuple[int, int]]:
+    """The document that answers one URL, and its stamp. srl writes a prerendered
+    route where a static host's directory index finds it, so `/projects` is
+    `projects/index.html`. Every other URL gets the fallback, `index.html`. A
+    segment that breaks srl's rule has no document, which also keeps `..` and
+    `/assets/` out."""
+    segments = path.split("/")
+    if (
+        len(segments) > 1
+        and segments[0] == ""
+        and segments[1] != "assets"
+        and all(SEGMENT.fullmatch(segment) for segment in segments[1:])
+    ):
+        prerendered = web_root.joinpath(*segments[1:], "index.html")
+        try:
+            return prerendered, _stamp(prerendered)
+        except (FileNotFoundError, NotADirectoryError):
+            pass
+    fallback = web_root / "index.html"
+    return fallback, _stamp(fallback)
 
 
 def forget_shells() -> None:
@@ -143,33 +184,27 @@ def forget_shells() -> None:
         _shells.clear()
 
 
-def shell(index: Path, path: str) -> str:
+def shell(web_root: Path, path: str) -> str:
     """The document one URL is answered with: `render_shell` at most once per
     (build, edit, URL), and a dict lookup for every request after that."""
-    global _source, _stamp
-
-    info = index.stat()
-    stamp = (info.st_mtime_ns, info.st_size)
+    document, stamp = _document(web_root, path)
 
     with _lock:
-        if stamp != _stamp:
-            _source = index.read_text("utf-8")
-            _stamp = stamp
-            _shells.clear()
-        source = _source
         generation = _generation
-        rendered = _shells.get(path)
-        if rendered is not None:
+        kept = _shells.get(path)
+        if kept is not None and kept[0] == document and kept[1] == stamp:
             _shells.move_to_end(path)
-            return rendered
+            return kept[2]
 
     # Outside the lock: this is the query, and two readers racing the same cold
     # path is one wasted render rather than one blocking the other.
-    rendered = render_shell(source, path)
+    head = describe(path)
+    served = web_root / "index.html" if head.unpublished else document
+    rendered = render_shell(served.read_text("utf-8"), path, head)
 
     with _lock:
-        if generation == _generation and stamp == _stamp:
-            _shells[path] = rendered
+        if generation == _generation:
+            _shells[path] = (document, stamp, rendered)
             _shells.move_to_end(path)
             while len(_shells) > _SHELL_LIMIT:
                 _shells.popitem(last=False)

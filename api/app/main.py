@@ -144,9 +144,9 @@ if config.MEDIA_ROOT.exists():
     app.mount(config.MEDIA_URL, StaticFiles(directory=config.MEDIA_ROOT), name="media")
 
 
-# Development shape only: with WEB_ROOT set this process also serves the SPA, so
-# `uvicorn app.main:app` is the whole stack. In production nginx owns the static
-# tree and reverse-proxies only /api, /auth and /media here.
+# With WEB_ROOT set this process answers every navigation. In production nginx
+# serves the files and sends each URL that is not one here. In development this
+# process is the whole stack and serves the files too.
 if config.WEB_ROOT is not None:
 
     @app.get("/{path:path}")
@@ -156,6 +156,6 @@ if config.WEB_ROOT is not None:
             return FileResponse(candidate)
 
         return Response(
-            seo.shell(config.WEB_ROOT / "index.html", request.url.path),
+            seo.shell(config.WEB_ROOT, request.url.path),
             media_type="text/html; charset=utf-8",
         )
