@@ -1,7 +1,7 @@
 import { provide } from '@srljs/core';
 import { assert } from '@srljs/core/testing/harness.js';
 
-import { postBySlug, postList, projectRows, tagPath } from '../src/routes.js';
+import { createRoutes, postBySlug, postList, projectRows, tagPath } from '../src/routes.js';
 import { BLOG } from '../src/services/blog-service.js';
 import { PROJECTS, ProjectsService } from '../src/services/projects-service.js';
 
@@ -84,5 +84,19 @@ describe('route resolvers', () => {
   it('put the tag in the path', () => {
     assert.equal(tagPath(''), '/blog');
     assert.equal(tagPath('3ds homebrew'), '/blog/tag/3ds%20homebrew');
+  });
+});
+
+describe('post route', () => {
+  // The prerender waits for the navigation, so the body has to render inside it.
+  it('loads the markdown parser with the page', async () => {
+    const shell = createRoutes().find((route) => route.path === '');
+    const post = shell?.children?.find((route) => route.path === 'blog/:slug');
+    await post?.load?.();
+
+    const body = /** @type {HTMLElement & { markdown: string }} */ (document.createElement('md-body'));
+    body.markdown = '# Rendered at once';
+
+    assert.equal(body.querySelector('h1')?.textContent, 'Rendered at once');
   });
 });

@@ -10,9 +10,9 @@
  *
  * The reference renders as a bare `<sup class="md-fn-ref">1</sup>`: no id, no
  * anchor, no `role`. Everything that has to be an attribute is added by
- * `md-body` after DOMPurify has run, so the allow-list stays the twenty tags and
- * the dozen attributes it already was — an `id` a post could write itself is a
- * DOM-clobbering surface, and this way the ids are the renderer's rather than the
+ * `md-body` after the sanitizer has run, which prefixes any id it finds with
+ * `user-content-` — an `id` a post could write itself is a DOM-clobbering
+ * surface, and this way the bare ids are the renderer's rather than the
  * author's.
  *
  * Numbering is by first reference rather than by the order the definitions are

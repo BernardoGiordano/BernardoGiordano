@@ -98,7 +98,13 @@ export function createRoutes() {
         },
         {
           path: 'blog/:slug',
-          load: () => import('./pages/post-page.js').then((m) => m.PostPage),
+          // The parser loads with the page, so the post's body renders inside
+          // the navigation rather than after it.
+          load: () =>
+            Promise.all([
+              import('./pages/post-page.js'),
+              import('./components/md-body.js').then((m) => m.loadMarkdown()),
+            ]).then(([m]) => m.PostPage),
           resolve: { post: postBySlug },
           canDeactivate: ({ element }) => mayLeave(element),
         },
