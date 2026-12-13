@@ -4,10 +4,9 @@ import {
   effect,
   signal,
   inject,
-  resource,
   navigate,
-  routeParams,
   t,
+  untracked,
 } from '@srljs/core';
 
 import { BLOG } from '../services/blog-service.js';
@@ -16,6 +15,7 @@ import { VISITS } from '../services/visits-service.js';
 import { PostEditor } from '../components/post-editor.js';
 import { RowTools } from '../components/row-tools.js';
 import { failureKey } from '../forms.js';
+import { tagPath } from '../routes.js';
 // Imported for the side effect, and absent from `uses` below: md-body owns its
 // own children so it cannot be a srl component, whose template would wipe them
 // on every render. It declares `static observedAttributes`, which is what the
@@ -25,74 +25,42 @@ import '../components/md-body.js';
 /** @import { Post } from '../services/types.js' */
 
 export class PostPage extends SignalElement {
-  /**
-   * The post at this URL, and the three things the template used to keep by hand.
-   * /blog/a to /blog/b is a parameter change rather than a remount, so two reads
-   * can be in the air at once and the slower one used to land last: this page
-   * showed a post the URL did not name. The resource aborts the read it replaces,
-   * drops a response that arrives for an aborted one, and binds the request to
-   * this element's lifetime, so `onDestroy` has nothing to write.
-   *
-   * `pending` starts true, which is what the first paint needs: it happens before
-   * `onMount`, and a page that says nothing there reads as a post with no title.
-   */
-  #post = resource((signal) => inject(BLOG).post(this.#slug, signal), {
-    initial: /** @type {Post | null} */ (null),
-    lifetime: () => this.lifetime,
-  });
+  /** @type {import('@preact/signals-core').Signal<Post | null>} */
+  #post = signal(null);
 
   editing = signal(false);
   busy = signal(false);
   errorKey = signal('');
 
-  /** The route is /blog/:slug, so a parameter change is not a remount. */
-  #slug = '';
-
+  /**
+   * The post at this URL, or null for a slug nothing answers for. The route
+   * resolves it before the page mounts. /blog/a to /blog/b re-renders this page
+   * in place, and the router assigns b's post in the same turn as b's URL.
+   */
   get post() {
     return this.#post.value;
   }
 
-  get isLoading() {
-    return this.#post.pending;
+  set post(value) {
+    this.#post.value = value;
+    this.editing.value = false;
   }
 
-  /** A slug nothing answers for. The read rejected and nothing superseded it. */
   get missing() {
-    return this.#post.failed;
+    return this.post === null;
   }
 
   /**
-   * An effect rather than a lifecycle hook: /blog/a to /blog/b re-renders this
-   * element instead of remounting it, and nothing in the template reads
-   * `routeParams`, so without a subscription of its own the page would go on
-   * showing the previous post.
+   * Counts each post the page shows. A slug that 404s is not counted, because it
+   * names no post. A draft is sent and the backend refuses it, because the only
+   * reader who can open one is its author.
    */
   onMount() {
     const stop = effect(() => {
-      this.#fetch(routeParams.value.slug ?? '');
+      const slug = this.#post.value?.slug ?? '';
+      untracked(() => inject(VISITS).record('post', slug));
     });
     this.lifetime.addEventListener('abort', stop);
-  }
-
-  /** @param {string} slug */
-  #fetch(slug) {
-    if (slug === '' || slug === this.#slug) return;
-    this.#slug = slug;
-    this.editing.value = false;
-    void this.#read();
-  }
-
-  /**
-   * `reload()` answers with the post only for the read that was neither
-   * superseded nor rejected, which is the one whose view is on screen.
-   */
-  async #read() {
-    const post = await this.#post.reload();
-    // After the fetch rather than beside it: a slug that 404s is a typed URL, and
-    // counting it would put a row in the table for a post that does not exist. A
-    // draft is not counted either — the backend refuses one, because the only
-    // reader who can open it is its author.
-    if (post !== null && post !== undefined) inject(VISITS).record('post', post.slug);
   }
 
   get canEdit() {
@@ -124,17 +92,20 @@ export class PostPage extends SignalElement {
     this.editing.value = false;
     if (post === null) return;
 
-    // The service cached the saved record under its new slug, so this read is a
-    // map lookup rather than a request — and going through the resource is what
-    // keeps the page's one copy of the post in one place.
-    const moved = post.slug !== this.#slug;
-    this.#slug = post.slug;
-    void this.#post.reload();
+    // The service cached the saved record under its new slug, so the navigation
+    // resolves it from the cache rather than with a request.
+    const moved = post.slug !== this.post?.slug;
+    this.post = post;
     if (moved) navigate(`/blog/${post.slug}`);
   }
 
+  /** @param {string} name */
+  tagHref(name) {
+    return tagPath(name);
+  }
+
   discard() {
-    const post = this.post.value;
+    const post = this.post;
     if (post === null) return;
     this.busy.value = true;
     this.errorKey.value = '';

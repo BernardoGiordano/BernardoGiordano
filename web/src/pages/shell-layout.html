@@ -181,6 +181,10 @@
         </div>
       </nav>
 
+      <!-- A page's data arrives inside its navigation, so a failed read leaves the
+           previous page on screen. This line says why the click did nothing. -->
+      <p *if="navigationFailed" class="pt-8 text-[13px] text-muted" role="alert">{{ t('site.navigationFailed') }}</p>
+
       <x-route-outlet class="block pt-10"></x-route-outlet>
     </div>
   </div>

@@ -8,13 +8,13 @@ import {
   RouteOutlet,
   currentPath,
   navigate,
+  navigationError,
   setTheme,
   theme,
   AUTH_SESSION,
   t,
 } from '@srljs/core';
 
-import { CONTENT } from '../services/content-service.js';
 import { compactNumber, socialHandle } from '../format.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
 import { VISITS } from '../services/visits-service.js';
@@ -22,6 +22,7 @@ import { LinksEditor } from '../components/links-editor.js';
 import { ProfileCard } from '../components/profile-card.js';
 
 /** @import { ThemePreference } from '@core/appearance/types.js' */
+/** @import { SiteSignals } from '../services/content-service.js' */
 
 /** @type {ReadonlyArray<ThemePreference>} */
 const THEME_ORDER = ['system', 'light', 'dark'];
@@ -57,6 +58,18 @@ export class ShellLayout extends SignalElement {
   copied = signal(false);
 
   /**
+   * The rail's data, as the route resolves it before the shell mounts. The
+   * signals are the content service's own, so an edit in the rail shows here.
+   *
+   * @type {SiteSignals}
+   */
+  site = {
+    profile: signal(null),
+    links: signal([]),
+    totals: signal(null),
+  };
+
+  /**
    * Cancels the "copied" flash. Through the library's clock, which is the seam a
    * suite drives instead of sleeping, and held rather than discarded so a second
    * copy does not have the first one's timer end its confirmation early.
@@ -66,11 +79,6 @@ export class ShellLayout extends SignalElement {
   #unflash;
 
   onMount() {
-    // One request for the whole shell, totals included. This used to also load
-    // the entire project list on every page, because the totals were that list
-    // added up on the client — and /projects was the only page that needed it.
-    void inject(CONTENT).load();
-
     // The shell outlives every tab change, so the section counter belongs here
     // and not on four pages. An effect because `activeTab` reads the router's
     // path signal: the layout is not remounted when the tab changes, and a hook
@@ -94,11 +102,19 @@ export class ShellLayout extends SignalElement {
   }
 
   get profile() {
-    return inject(CONTENT).profile;
+    return this.site.profile;
   }
 
   get links() {
-    return inject(CONTENT).links;
+    return this.site.links;
+  }
+
+  /**
+   * True while the latest navigation failed. The router left the previous screen
+   * and its URL in place, so this says why the click did nothing.
+   */
+  get navigationFailed() {
+    return navigationError.value !== null;
   }
 
   get canEdit() {
@@ -124,11 +140,11 @@ export class ShellLayout extends SignalElement {
    * agree about what a download is.
    */
   get totalStars() {
-    return inject(CONTENT).totals.value?.stars ?? 0;
+    return this.site.totals.value?.stars ?? 0;
   }
 
   get totalDownloads() {
-    return inject(CONTENT).totals.value?.downloads ?? 0;
+    return this.site.totals.value?.downloads ?? 0;
   }
 
   /**

@@ -1,4 +1,4 @@
-import { token, signal, resource } from '@srljs/core';
+import { token, signal } from '@srljs/core';
 
 /** @import { ApiClient } from '@srljs/core' */
 /** @import { ArtWork } from './types.js' */
@@ -6,29 +6,18 @@ import { token, signal, resource } from '@srljs/core';
 /** @type {import('@core/foundation/types.js').InjectionToken<ArtService>} */
 export const ART = token('ArtService');
 
-/** What the read is seeded with. Screens bind `rows`, so nothing renders it. */
-/** @type {{ rows: readonly ArtWork[] }} */
-const EMPTY = { rows: [] };
-
 export class ArtService {
   #client;
 
-  /** @type {import('@preact/signals-core').Signal<readonly ArtWork[]>} */
+  /**
+   * The tab's rows. Create, save and remove write to it with no read behind them,
+   * so the page renders this signal, and the route resolves to it.
+   *
+   * @type {import('@preact/signals-core').Signal<readonly ArtWork[]>}
+   */
   rows = signal([]);
 
-  loaded = signal(false);
-
-  /**
-   * The read, and the only thing that decides which response wins: it aborts the
-   * request in flight, drops a response that arrives for an aborted one, and owns
-   * the two flags below. `rows` stays a signal of this service's own because
-   * create, save and remove write to it with no request of their own behind them
-   * — `resource` is the primitive under a store rather than one itself.
-   */
-  #read = resource((signal) => this.#fetch(signal), { initial: EMPTY });
-
-  isLoading = this.#read.pending;
-  failed = this.#read.failed;
+  #loaded = false;
 
   /** @param {ApiClient} client */
   constructor(client) {
@@ -36,20 +25,24 @@ export class ArtService {
   }
 
   /**
-   * @param {AbortSignal} signal
-   * @returns {Promise<{ rows: readonly ArtWork[] }>}
+   * The rows, read on the first call and kept. A tab visited again shows what it
+   * showed, and the writes below keep it current.
+   *
+   * Rejects when the read fails, so the navigation that asked fails with it. A
+   * read whose navigation was superseded writes nothing, and the next call asks
+   * again.
+   *
+   * @param {AbortSignal} [signal]
    */
-  #fetch(signal) {
-    return this.#client.get('/art', undefined, signal);
-  }
-
-  async load() {
-    const body = await this.#read.reload();
-    // Superseded, aborted or rejected: the request that replaced this one owns
-    // the flags and the rows, so this call writes nothing at all.
-    if (body === undefined) return;
-    this.rows.value = body.rows;
-    this.loaded.value = true;
+  async load(signal) {
+    if (!this.#loaded) {
+      /** @type {{ rows: readonly ArtWork[] }} */
+      const body = await this.#client.get('/art', undefined, signal);
+      signal?.throwIfAborted();
+      this.rows.value = body.rows;
+      this.#loaded = true;
+    }
+    return this.rows;
   }
 
   /** @param {Partial<ArtWork>} work */

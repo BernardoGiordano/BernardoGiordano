@@ -8,6 +8,7 @@ import { RowTools } from '../components/row-tools.js';
 import { compactNumber, relativeTime } from '../format.js';
 import { failureKey, moved } from '../forms.js';
 
+/** @import { ReadonlySignal } from '@preact/signals-core' */
 /** @import { Project } from '../services/types.js' */
 
 /** No row has this id, so it is the one that means "the row being added". */
@@ -22,30 +23,13 @@ export class ProjectsPage extends SignalElement {
 
   errorKey = signal('');
 
-  onMount() {
-    // One guard, and it is about data rather than about a request: `isLoading`
-    // starts true now — the resource behind it is pending until the first read
-    // settles — and a second read supersedes the first rather than racing it.
-    const projects = inject(PROJECTS);
-    if (!projects.loaded.value) void projects.load();
-  }
-
-  get rows() {
-    return inject(PROJECTS).rows;
-  }
-
-  get isLoading() {
-    return inject(PROJECTS).isLoading;
-  }
-
-  get failed() {
-    return inject(PROJECTS).failed;
-  }
-
-  /** What the failure line's button asks for. */
-  retry() {
-    void inject(PROJECTS).load();
-  }
+  /**
+   * The rows, as the route resolves them before the page mounts. The signal is
+   * the projects service's own, so the editor's writes show here.
+   *
+   * @type {ReadonlySignal<readonly Project[]>}
+   */
+  rows = signal([]);
 
   get canEdit() {
     return inject(EDIT_MODE).isOn;

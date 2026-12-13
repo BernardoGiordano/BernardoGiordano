@@ -135,7 +135,9 @@ export interface Post extends PostSummary {
   body: string;
 }
 
-export interface PostPage {
+/** One page of the blog list, and every tag the filter offers. */
+export interface PostList {
   rows: readonly PostSummary[];
   total: number;
+  tags: readonly string[];
 }

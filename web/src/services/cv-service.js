@@ -1,4 +1,4 @@
-import { token, signal, resource } from '@srljs/core';
+import { token, signal } from '@srljs/core';
 
 /** @import { ApiClient } from '@srljs/core' */
 /** @import { CvItem, CvSection } from './types.js' */
@@ -6,23 +6,13 @@ import { token, signal, resource } from '@srljs/core';
 /** @type {import('@core/foundation/types.js').InjectionToken<CvService>} */
 export const CV = token('CvService');
 
-/** What the read is seeded with. Screens bind `sections`, so nothing renders it. */
-/** @type {{ sections: readonly CvSection[] }} */
-const EMPTY = { sections: [] };
-
 export class CvService {
   #client;
 
   /** @type {import('@preact/signals-core').Signal<readonly CvSection[]>} */
   sections = signal([]);
 
-  loaded = signal(false);
-
-  /** The read. art-service.js says what this owns and why `sections` is not it. */
-  #read = resource((signal) => this.#fetch(signal), { initial: EMPTY });
-
-  isLoading = this.#read.pending;
-  failed = this.#read.failed;
+  #loaded = false;
 
   /** @param {ApiClient} client */
   constructor(client) {
@@ -30,18 +20,19 @@ export class CvService {
   }
 
   /**
-   * @param {AbortSignal} signal
-   * @returns {Promise<{ sections: readonly CvSection[] }>}
+   * The sections, read on the first call and kept. art-service.js says why.
+   *
+   * @param {AbortSignal} [signal]
    */
-  #fetch(signal) {
-    return this.#client.get('/cv', undefined, signal);
-  }
-
-  async load() {
-    const body = await this.#read.reload();
-    if (body === undefined) return;
-    this.sections.value = body.sections;
-    this.loaded.value = true;
+  async load(signal) {
+    if (!this.#loaded) {
+      /** @type {{ sections: readonly CvSection[] }} */
+      const body = await this.#client.get('/cv', undefined, signal);
+      signal?.throwIfAborted();
+      this.sections.value = body.sections;
+      this.#loaded = true;
+    }
+    return this.sections;
   }
 
   /** @param {{ title: string, kind?: string }} section */

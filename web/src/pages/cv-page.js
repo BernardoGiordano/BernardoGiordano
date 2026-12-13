@@ -7,6 +7,7 @@ import { CvSectionEditor } from '../components/cv-section-editor.js';
 import { RowTools } from '../components/row-tools.js';
 import { failureKey, moved } from '../forms.js';
 
+/** @import { ReadonlySignal } from '@preact/signals-core' */
 /** @import { CvItem, CvSection } from '../services/types.js' */
 
 /** No row has this id, so it is the one that means "the row being added". */
@@ -23,26 +24,13 @@ export class CvPage extends SignalElement {
   busyId = signal(-1);
   errorKey = signal('');
 
-  onMount() {
-    if (!inject(CV).loaded.value) void inject(CV).load();
-  }
-
-  get sections() {
-    return inject(CV).sections;
-  }
-
-  get isLoading() {
-    return inject(CV).isLoading;
-  }
-
-  get failed() {
-    return inject(CV).failed;
-  }
-
-  /** What the failure line's button asks for. */
-  retry() {
-    void inject(CV).load();
-  }
+  /**
+   * The sections, as the route resolves them before the page mounts. The signal
+   * is the CV service's own, so the editors' writes show here.
+   *
+   * @type {ReadonlySignal<readonly CvSection[]>}
+   */
+  sections = signal([]);
 
   get canEdit() {
     return inject(EDIT_MODE).isOn;

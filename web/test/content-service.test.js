@@ -38,31 +38,41 @@ function tick() {
 }
 
 describe('ContentService', () => {
-  it('takes the second read over the first', async () => {
+  it('fills the three signals and resolves to them', async () => {
     const { calls, client } = fakeClient();
     const service = new ContentService(client);
 
-    // The rail remounts after a sign-in, and /site answers differently for a
-    // session that can edit. This used to join the request already in flight,
-    // which served the signed-out shell to a signed-in reader.
-    const anonymous = service.load();
+    const loaded = service.load();
     await tick();
-    const signedIn = service.load();
-    await tick();
+    calls[0]?.resolve(site('shell'));
 
-    assert.equal(calls.length, 2, 'the second mount asks again');
-    assert.ok(calls[0]?.signal?.aborted, 'and supersedes the first');
-
-    calls[1]?.resolve(site('signed in'));
-    calls[0]?.resolve(site('anonymous'));
-    await Promise.all([anonymous, signedIn]);
-
-    assert.equal(service.profile.value?.name, 'signed in');
+    assert.equal(await loaded, service.site, 'the shell gets the signals the rail edits');
+    assert.equal(service.profile.value?.name, 'shell');
     assert.equal(service.links.value.length, 1);
-    assert.notOk(service.isLoading.value);
+    assert.equal(service.totals.value?.downloads, 2);
   });
 
-  it('leaves the shell it has when a read fails', async () => {
+  it('asks again on every call', async () => {
+    const { calls, client } = fakeClient();
+    const service = new ContentService(client);
+
+    // /site answers differently for a session that can edit, and the shell is
+    // entered again after a sign-in.
+    const first = service.load();
+    await tick();
+    calls[0]?.resolve(site('anonymous'));
+    await first;
+
+    const second = service.load();
+    await tick();
+    calls[1]?.resolve(site('signed in'));
+    await second;
+
+    assert.equal(calls.length, 2);
+    assert.equal(service.profile.value?.name, 'signed in');
+  });
+
+  it('rejects a failed read and keeps the shell it has', async () => {
     const { calls, client } = fakeClient();
     const service = new ContentService(client);
 
@@ -74,9 +84,22 @@ describe('ContentService', () => {
     const second = service.load();
     await tick();
     calls[1]?.reject(new Error('offline'));
-    await second;
 
-    assert.ok(service.failed.value);
+    await assert.rejects(() => second, 'offline');
     assert.equal(service.profile.value?.name, 'kept', 'a failure is not an empty rail');
+  });
+
+  it('writes nothing for a read whose navigation was superseded', async () => {
+    const { calls, client } = fakeClient();
+    const service = new ContentService(client);
+    const navigation = new AbortController();
+
+    const read = service.load(navigation.signal);
+    await tick();
+    navigation.abort();
+    calls[0]?.resolve(site('late'));
+
+    await assert.rejects(() => read);
+    assert.equal(service.profile.value, null, 'the late answer is dropped');
   });
 });

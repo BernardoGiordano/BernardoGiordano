@@ -24,6 +24,8 @@
     "moveDown": "Move down",
     "loading": "Loading",
     "failed": "Could not load this. Try again.",
+    "navigationFailed": "That page could not load. Try again.",
+    "startFailed": "This site could not load.",
     "retry": "Retry",
     "close": "Close",
     "updated": "A new version of this site is available.",

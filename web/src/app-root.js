@@ -3,6 +3,7 @@ import {
   defineComponent,
   attachRouter,
   releaseChanged,
+  signal,
   watchRelease,
 } from '@srljs/core';
 
@@ -18,11 +19,20 @@ export class AppRoot extends SignalElement {
    */
   newBuild = releaseChanged;
 
+  /**
+   * True once the entry navigation failed. Its data is part of it, so an API
+   * that does not answer leaves no page to show, and the router has stopped.
+   */
+  startFailed = signal(false);
+
   /** @type {(() => void) | undefined} */
   #stopWatching;
 
   onMount() {
-    void attachRouter(this, createRoutes());
+    void attachRouter(this, createRoutes()).catch((cause) => {
+      this.startFailed.value = true;
+      console.error(cause);
+    });
 
     /* A deploy lands, this tab keeps the chunk hashes it booted with, and the
        failure it eventually shows is a route that will not load. The read rides

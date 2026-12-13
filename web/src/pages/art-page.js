@@ -15,6 +15,7 @@ import { RowTools } from '../components/row-tools.js';
 import { monthAndYear } from '../format.js';
 import { failureKey } from '../forms.js';
 
+/** @import { ReadonlySignal } from '@preact/signals-core' */
 /** @import { ArtWork } from '../services/types.js' */
 
 const BANDCAMP_ORIGIN = 'https://bandcamp.com';
@@ -64,26 +65,13 @@ export class ArtPage extends SignalElement {
   busyId = signal(-1);
   errorKey = signal('');
 
-  onMount() {
-    if (!inject(ART).loaded.value) void inject(ART).load();
-  }
-
-  get rows() {
-    return inject(ART).rows;
-  }
-
-  get isLoading() {
-    return inject(ART).isLoading;
-  }
-
-  get failed() {
-    return inject(ART).failed;
-  }
-
-  /** What the failure line's button asks for. */
-  retry() {
-    void inject(ART).load();
-  }
+  /**
+   * The records, as the route resolves them before the page mounts. The signal
+   * is the art service's own, so the editor's writes show here.
+   *
+   * @type {ReadonlySignal<readonly ArtWork[]>}
+   */
+  rows = signal([]);
 
   get canEdit() {
     return inject(EDIT_MODE).isOn;

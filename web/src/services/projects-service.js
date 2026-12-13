@@ -1,4 +1,4 @@
-import { token, signal, resource } from '@srljs/core';
+import { token, signal } from '@srljs/core';
 
 /** @import { ApiClient } from '@srljs/core' */
 /** @import { Project } from './types.js' */
@@ -6,23 +6,13 @@ import { token, signal, resource } from '@srljs/core';
 /** @type {import('@core/foundation/types.js').InjectionToken<ProjectsService>} */
 export const PROJECTS = token('ProjectsService');
 
-/** What the read is seeded with. Screens bind `rows`, so nothing renders it. */
-/** @type {{ rows: readonly Project[] }} */
-const EMPTY = { rows: [] };
-
 export class ProjectsService {
   #client;
 
   /** @type {import('@preact/signals-core').Signal<readonly Project[]>} */
   rows = signal([]);
 
-  loaded = signal(false);
-
-  /** The read. art-service.js says what this owns and why `rows` is not it. */
-  #read = resource((signal) => this.#fetch(signal), { initial: EMPTY });
-
-  isLoading = this.#read.pending;
-  failed = this.#read.failed;
+  #loaded = false;
 
   /** @param {ApiClient} client */
   constructor(client) {
@@ -30,18 +20,19 @@ export class ProjectsService {
   }
 
   /**
-   * @param {AbortSignal} signal
-   * @returns {Promise<{ rows: readonly Project[] }>}
+   * The rows, read on the first call and kept. art-service.js says why.
+   *
+   * @param {AbortSignal} [signal]
    */
-  #fetch(signal) {
-    return this.#client.get('/projects', undefined, signal);
-  }
-
-  async load() {
-    const body = await this.#read.reload();
-    if (body === undefined) return;
-    this.rows.value = body.rows;
-    this.loaded.value = true;
+  async load(signal) {
+    if (!this.#loaded) {
+      /** @type {{ rows: readonly Project[] }} */
+      const body = await this.#client.get('/projects', undefined, signal);
+      signal?.throwIfAborted();
+      this.rows.value = body.rows;
+      this.#loaded = true;
+    }
+    return this.rows;
   }
 
   /** @param {Partial<Project>} project */

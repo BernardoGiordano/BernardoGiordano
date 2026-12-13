@@ -68,6 +68,11 @@ def describe(path: str) -> tuple[str, str, str | None]:
                 summary = post["summary"] or _first_paragraph(post["body"])
                 return f"{post['title']} — {site_title}", summary, post["cover_url"] or avatar
 
+        # A tagged list is titled as the blog. The tag stays out of the head
+        # because it comes from the URL, and anybody can write one.
+        if re.fullmatch(r"/blog/tag/[^/]+/?", path):
+            path = "/blog"
+
         section = {
             "/projects": "Projects",
             "/art": "Art",

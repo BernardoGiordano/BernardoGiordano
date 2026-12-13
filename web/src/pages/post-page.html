@@ -9,8 +9,6 @@
     {{ t('blog.back') }}
   </a>
 
-  <p *if="isLoading" class="py-6 text-[13px] text-muted">{{ t('site.loading') }}</p>
-
   <p *if="missing" class="py-6 text-[13px] text-muted">{{ t('blog.notFound') }}</p>
 
   <post-editor
@@ -76,7 +74,7 @@
       <hr class="grad-rule" />
       <div class="mt-5 flex flex-wrap items-center gap-1.5">
         <span class="section-label me-2">{{ t('blog.tagged') }}</span>
-        <a *for="name of post?.tags ?? []; key: name" [href]="'/blog?tag=' + name" class="chip">{{ name }}</a>
+        <a *for="name of post?.tags ?? []; key: name" [href]="tagHref(name)" class="chip">{{ name }}</a>
       </div>
     </div>
   </div>

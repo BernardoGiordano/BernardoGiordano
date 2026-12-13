@@ -1,9 +1,52 @@
 import { inject, guard, AUTH_SESSION } from '@srljs/core';
 
+import { ART } from './services/art-service.js';
+import { BLOG } from './services/blog-service.js';
+import { CONTENT } from './services/content-service.js';
+import { CV } from './services/cv-service.js';
+import { PROJECTS } from './services/projects-service.js';
 import { LoginPage } from './pages/login-page.js';
 import { NotFoundPage } from './pages/not-found-page.js';
 
-/** @import { RouteDef } from '@core/navigation/types.js' */
+/** @import { RouteDef, RouteResolver } from '@core/navigation/types.js' */
+
+/*
+ * The data each level renders, read inside the navigation (ADR-0145). The router
+ * commits a screen only once its data is there, so `navigationSettled()` means the
+ * data is on screen, and a failed read fails the navigation.
+ *
+ * A resolver reads nothing but its context and the services, so a test or a
+ * prerender can run it without mounting a page. The services stay the cache. A
+ * level whose data other components also edit resolves to the service's signals,
+ * and a level that owns its data resolves to a plain record.
+ */
+
+/** @type {RouteResolver} */
+export const siteContent = ({ signal }) => inject(CONTENT).load(signal);
+
+/** @type {RouteResolver} */
+export const projectRows = ({ signal }) => inject(PROJECTS).load(signal);
+
+/** @type {RouteResolver} */
+export const artRows = ({ signal }) => inject(ART).load(signal);
+
+/** @type {RouteResolver} */
+export const cvSections = ({ signal }) => inject(CV).load(signal);
+
+/** @type {RouteResolver} */
+export const postList = ({ params, signal }) => inject(BLOG).list({ tag: params.tag }, signal);
+
+/** @type {RouteResolver} */
+export const postBySlug = ({ params, signal }) => inject(BLOG).post(params.slug ?? '', signal);
+
+/**
+ * The blog list filtered to one tag, or the whole list for an empty name.
+ *
+ * @param {string} name
+ */
+export function tagPath(name) {
+  return name === '' ? '/blog' : `/blog/tag/${encodeURIComponent(name)}`;
+}
 
 /**
  * Four tabs are four routes, so every one of them is a URL somebody can send.
@@ -13,18 +56,34 @@ import { NotFoundPage } from './pages/not-found-page.js';
  * @returns {RouteDef[]}
  */
 export function createRoutes() {
+  const blogPage = () => import('./pages/blog-page.js').then((m) => m.BlogPage);
+
   return [
     { path: '/login', component: LoginPage },
 
     {
       path: '',
       load: () => import('./pages/shell-layout.js').then((m) => m.ShellLayout),
+      resolve: { site: siteContent },
       children: [
         { path: '', redirect: '/projects' },
-        { path: 'projects', load: () => import('./pages/projects-page.js').then((m) => m.ProjectsPage) },
-        { path: 'art', load: () => import('./pages/art-page.js').then((m) => m.ArtPage) },
-        { path: 'cv', load: () => import('./pages/cv-page.js').then((m) => m.CvPage) },
-        { path: 'blog', load: () => import('./pages/blog-page.js').then((m) => m.BlogPage) },
+        {
+          path: 'projects',
+          load: () => import('./pages/projects-page.js').then((m) => m.ProjectsPage),
+          resolve: { rows: projectRows },
+        },
+        {
+          path: 'art',
+          load: () => import('./pages/art-page.js').then((m) => m.ArtPage),
+          resolve: { rows: artRows },
+        },
+        {
+          path: 'cv',
+          load: () => import('./pages/cv-page.js').then((m) => m.CvPage),
+          resolve: { sections: cvSections },
+        },
+        { path: 'blog', load: blogPage, resolve: { list: postList } },
+        { path: 'blog/tag/:tag', load: blogPage, resolve: { list: postList } },
         // Before `blog/:slug`, which would otherwise match it and look for a post
         // called "new". First match wins, and the order here is that order.
         {
@@ -40,6 +99,7 @@ export function createRoutes() {
         {
           path: 'blog/:slug',
           load: () => import('./pages/post-page.js').then((m) => m.PostPage),
+          resolve: { post: postBySlug },
           canDeactivate: ({ element }) => mayLeave(element),
         },
         { path: '*', component: NotFoundPage },

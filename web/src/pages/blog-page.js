@@ -2,55 +2,66 @@ import {
   SignalElement,
   defineComponent,
   inject,
-  effect,
+  routeParams,
   signal,
-  queryParams,
   t,
 } from '@srljs/core';
 
 import { BLOG } from '../services/blog-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
+import { tagPath } from '../routes.js';
+
+/** @import { PostList, PostSummary } from '../services/types.js' */
 
 /** Thirty tags is five rows of chips, which is why they are at the foot of the
  * page and why only twelve of them show until asked. */
 const VISIBLE_TAGS = 12;
 
+/** @type {PostList} */
+const EMPTY = { rows: [], total: 0, tags: [] };
+
 export class BlogPage extends SignalElement {
   allTagsShown = signal(false);
 
-  /** The tag the list on screen was loaded for, or `null` before the first one. */
-  #loadedTag = /** @type {string | null} */ (null);
+  /** True while a "more" read is in flight. */
+  isLoadingMore = signal(false);
+
+  /** True when the last "more" read failed. The list above it stays. */
+  moreFailed = signal(false);
+
+  /** @type {import('@preact/signals-core').Signal<PostList>} */
+  #list = signal(EMPTY);
+
+  /** @type {import('@preact/signals-core').Signal<readonly PostSummary[]>} */
+  #more = signal([]);
+
+  /** Aborts the "more" read in flight. */
+  #moreRead = new AbortController();
 
   /**
-   * An effect rather than a lifecycle hook, for the reason post-page.js gives:
-   * /blog and /blog?tag=x are the same route, so clicking a chip re-renders this
-   * element instead of remounting it, `onMount` never runs again, and the list
-   * went on showing every post while the chip above it said it was filtered.
-   * Nothing in the template reads `queryParams`, so the subscription has to be
-   * taken here.
+   * The first page of the list, as the route resolves it before the page mounts.
+   * /blog/tag/a to /blog/tag/b re-renders this page in place, so a new list drops
+   * the pages "more" added to the old one.
    */
-  onMount() {
-    const stop = effect(() => {
-      this.#fetch(queryParams.value.get('tag') ?? '');
-    });
-    this.lifetime.addEventListener('abort', stop);
+  get list() {
+    return this.#list.value;
   }
 
-  /** @param {string} tag */
-  #fetch(tag) {
-    if (tag === this.#loadedTag) return;
-    this.#loadedTag = tag;
+  set list(value) {
+    this.#moreRead.abort();
+    this.#list.value = value;
+    this.#more.value = [];
     this.allTagsShown.value = false;
-    void inject(BLOG).load({ tag: tag === '' ? undefined : tag });
+    this.moreFailed.value = false;
   }
 
-  /** The tag filter is a query parameter, so a filtered list is a URL. */
+  /** The tag the list is filtered by, or '' for the whole list. */
   get tag() {
-    return queryParams.value.get('tag') ?? undefined;
+    return routeParams.value.tag ?? '';
   }
 
   get rows() {
-    return inject(BLOG).rows;
+    return [...this.list.rows, ...this.#more.value];
   }
 
   get canEdit() {
@@ -58,7 +69,7 @@ export class BlogPage extends SignalElement {
   }
 
   get tags() {
-    const all = inject(BLOG).tags.value;
+    const all = this.list.tags;
     return this.allTagsShown.value ? all : all.slice(0, VISIBLE_TAGS);
   }
 
@@ -68,11 +79,11 @@ export class BlogPage extends SignalElement {
    */
   get hiddenTagCount() {
     if (this.allTagsShown.value) return 0;
-    return Math.max(0, inject(BLOG).tags.value.length - VISIBLE_TAGS);
+    return Math.max(0, this.list.tags.length - VISIBLE_TAGS);
   }
 
   get canCollapseTags() {
-    return this.allTagsShown.value && inject(BLOG).tags.value.length > VISIBLE_TAGS;
+    return this.allTagsShown.value && this.list.tags.length > VISIBLE_TAGS;
   }
 
   toggleTags() {
@@ -80,27 +91,11 @@ export class BlogPage extends SignalElement {
   }
 
   get total() {
-    return inject(BLOG).total;
-  }
-
-  get isLoading() {
-    return inject(BLOG).isLoading;
-  }
-
-  get failed() {
-    return inject(BLOG).failed;
-  }
-
-  /**
-   * What the failure line's button asks for: the page the URL names, not the one
-   * that failed to arrive — the tag is in the URL and the offset starts over.
-   */
-  retry() {
-    void inject(BLOG).load({ tag: this.tag });
+    return this.list.total;
   }
 
   get hasMore() {
-    return this.rows.value.length < this.total.value;
+    return this.rows.length < this.total;
   }
 
   /**
@@ -110,32 +105,54 @@ export class BlogPage extends SignalElement {
    * a post nobody has opened yet would otherwise render a separator with
    * nothing after it, exactly as the tab bar's totals used to.
    *
-   * @param {import('../services/types.js').PostSummary} post
+   * @param {PostSummary} post
    */
   meta(post) {
     const parts = [];
     if (post.readingMinutes) parts.push(t('blog.readingTime', { count: post.readingMinutes }));
     if (post.views) parts.push(t('blog.views', { count: post.views }));
-    return parts.join(' \u00b7 ');
+    return parts.join(' · ');
   }
 
   /** @param {string} name */
   tagHref(name) {
-    return name === '' ? '/blog' : `/blog?tag=${encodeURIComponent(name)}`;
+    return tagPath(name);
   }
 
   /** @param {string} name */
   tagClasses(name) {
-    return (this.tag ?? '') === name ? 'chip chip-on' : 'chip';
+    return this.tag === name ? 'chip chip-on' : 'chip';
   }
 
+  /** Read the next page under the list on screen. */
   loadMore() {
-    void inject(BLOG).load({ tag: this.tag, offset: this.rows.value.length, append: true });
+    this.#moreRead.abort();
+    const read = new AbortController();
+    this.#moreRead = read;
+    this.isLoadingMore.value = true;
+    this.moreFailed.value = false;
+
+    const query = { tag: this.tag === '' ? undefined : this.tag, offset: this.rows.length };
+    void inject(BLOG)
+      .list(query, read.signal)
+      .then((page) => {
+        if (!read.signal.aborted) this.#more.value = [...this.#more.value, ...page.rows];
+      })
+      .catch(() => {
+        if (!read.signal.aborted) this.moreFailed.value = true;
+      })
+      .finally(() => {
+        if (this.#moreRead === read) this.isLoadingMore.value = false;
+      });
+  }
+
+  onDestroy() {
+    this.#moreRead.abort();
   }
 
   /** The count the list is a page of, so "12 of 46" is sayable. */
   get shown() {
-    return this.rows.value.length;
+    return this.rows.length;
   }
 }
 

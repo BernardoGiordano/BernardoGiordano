@@ -1,21 +1,23 @@
-import { token, signal, resource } from '@srljs/core';
+import { token, signal } from '@srljs/core';
 
 /** @import { ApiClient } from '@srljs/core' */
+/** @import { ReadonlySignal } from '@preact/signals-core' */
 /** @import { Profile, SiteLink, SiteTotals } from './types.js' */
 
 /** @type {import('@core/foundation/types.js').InjectionToken<ContentService>} */
 export const CONTENT = token('ContentService');
 
-/**
- * One request's worth of shell. Nullable where the service's own signals are,
- * so the read's seed and the three signals it settles into are one shape.
- *
- * @typedef {{ profile: Profile | null, links: readonly SiteLink[], totals: SiteTotals | null }} Site
- */
+/** @typedef {{ profile: Profile | null, links: readonly SiteLink[], totals: SiteTotals | null }} Site */
 
-/** What the read is seeded with. The rail binds the three signals, not this. */
-/** @type {Site} */
-const EMPTY = { profile: null, links: [], totals: null };
+/**
+ * The shell's three signals, as the shell's route resolves them.
+ *
+ * @typedef {{
+ *   profile: ReadonlySignal<Profile | null>,
+ *   links: ReadonlySignal<readonly SiteLink[]>,
+ *   totals: ReadonlySignal<SiteTotals | null>,
+ * }} SiteSignals
+ */
 
 /**
  * The shell's data. One request, because the shell is one thing: a profile, the
@@ -34,18 +36,8 @@ export class ContentService {
   /** @type {import('@preact/signals-core').Signal<SiteTotals | null>} */
   totals = signal(null);
 
-  /**
-   * The read. It replaces a promise this service used to hold so that two callers
-   * would share one request, and the replacement is not merely tidier: the rail
-   * remounts after a sign-in, /site answers differently for a session that can
-   * edit, and joining the request already in flight served the signed-out view to
-   * a signed-in reader. The second call now supersedes the first instead.
-   * art-service.js says why the three signals below are not this resource's value.
-   */
-  #read = resource((signal) => this.#fetch(signal), { initial: EMPTY });
-
-  isLoading = this.#read.pending;
-  failed = this.#read.failed;
+  /** @type {SiteSignals} */
+  site = { profile: this.profile, links: this.links, totals: this.totals };
 
   /** @param {ApiClient} client */
   constructor(client) {
@@ -53,19 +45,25 @@ export class ContentService {
   }
 
   /**
-   * @param {AbortSignal} signal
-   * @returns {Promise<Site>}
+   * Read /site into the three signals. Every call asks again, because /site
+   * answers differently for a session that can edit and the shell is entered
+   * again after a sign-in.
+   *
+   * Rejects when the read fails, so the navigation that asked fails with it and
+   * the signals keep what they had. A read whose navigation was superseded writes
+   * nothing.
+   *
+   * @param {AbortSignal} [signal]
+   * @returns {Promise<SiteSignals>}
    */
-  #fetch(signal) {
-    return this.#client.get('/site', undefined, signal);
-  }
-
-  async load() {
-    const body = await this.#read.reload();
-    if (body === undefined) return;
+  async load(signal) {
+    /** @type {Site} */
+    const body = await this.#client.get('/site', undefined, signal);
+    signal?.throwIfAborted();
     this.profile.value = body.profile;
     this.links.value = body.links;
     this.totals.value = body.totals;
+    return this.site;
   }
 
   /** @param {Partial<Profile>} patch */
