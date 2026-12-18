@@ -4,6 +4,11 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
+    inputs:
+      prerender:
+        description: Prerender the sitemap's routes against the live site
+        type: boolean
+        default: true
 
 concurrency:
   group: deploy-${{ github.ref }}
@@ -39,6 +44,10 @@ jobs:
       - name: Check
         run: npm run check
 
+      # The test suite and the prerender drive the Chrome the runner image ships.
+      - name: Locate Chrome
+        run: echo "CHROME_PATH=$(which google-chrome)" >> "$GITHUB_ENV"
+
       # The browser suite, in the Chrome the runner image already has. It is here
       # rather than in a workflow of its own for the same reason the check is: what
       # this job must not do is deploy a tree that has not answered for itself.
@@ -53,8 +62,21 @@ jobs:
       # report — what was emitted, what it hashes to, and what Cache-Control
       # each file expects, which is what deploy/nginx.conf.example is written
       # against.
+      #
+      # The build also prerenders every route the live sitemap lists into
+      # <route>/index.html, reading the live API. app/seo.py serves that document
+      # with the per-URL head. A prerender that fails fails the deploy, and so does
+      # a live site that does not answer. A manual run with prerender unticked
+      # builds index.html alone, which deploys a fix while the API is down.
       - name: Build
-        run: npm run build
+        env:
+          PRERENDER: ${{ github.event_name != 'workflow_dispatch' || inputs.prerender }}
+        run: |
+          if [ "$PRERENDER" = true ]; then
+            npm run build:prerender -- https://santella.dev
+          else
+            npm run build
+          fi
 
       # The artifact declares a cache class per file and the header string per
       # class; `deploy/nginx.conf.example` is generated from that declaration by
@@ -124,3 +146,8 @@ jobs:
           ssh -i ~/.ssh/id_deploy "$TARGET" \
             'curl -fsS -o /dev/null -w "api %{http_code}\n" http://127.0.0.1:8001/api/site'
           curl -fsS -o /dev/null -w "site %{http_code}\n" https://santella.dev/projects
+          if [ -f dist/web/public/projects/index.html ]; then
+            curl -fsS https://santella.dev/projects | grep -q '<projects-page' \
+              || { echo "/projects answered without its prerendered page" >&2; exit 1; }
+            echo "prerendered /projects served"
+          fi
