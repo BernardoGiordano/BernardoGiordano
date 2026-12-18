@@ -6,7 +6,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import config, db, packages, seo
+from . import config, db, packages, seo, snapshots
 from .routers import art, cv, posts, projects, session, site, upload, visits
 
 log = logging.getLogger("santella")
@@ -15,6 +15,7 @@ log = logging.getLogger("santella")
 @contextlib.asynccontextmanager
 async def lifespan(app: FastAPI):
     await asyncio.to_thread(_warm_the_pool)
+    snapshots.start()
     poller = asyncio.create_task(_poll_forever())
     try:
         yield
@@ -22,6 +23,7 @@ async def lifespan(app: FastAPI):
         poller.cancel()
         with contextlib.suppress(asyncio.CancelledError):
             await poller
+        await asyncio.to_thread(snapshots.stop)
 
 
 def _warm_the_pool():
@@ -51,6 +53,8 @@ async def _poll_forever():
                 log.info("stats refreshed: %s", result)
         except Exception:
             log.exception("stats refresh failed")
+        # Whether or not a count moved: view counts and relative dates did.
+        snapshots.everything_changed()
         await asyncio.sleep(config.GITHUB_REFRESH_HOURS * 3600)
 
 

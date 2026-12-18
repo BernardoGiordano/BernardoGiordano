@@ -77,3 +77,11 @@ IMAGE_QUALITY = int(os.environ.get("IMAGE_QUALITY", "82"))
 # The build's public tree. Set, this process answers every navigation with the
 # document the build wrote for the URL, or the fallback, plus a per-URL head.
 WEB_ROOT = Path(os.environ["WEB_ROOT"]).resolve() if os.environ.get("WEB_ROOT") else None
+
+# Where the site's package.json, its node_modules and its build, dist/web, sit on
+# this machine. Set, a write renders the prerendered documents it touched again,
+# which needs Node and Chrome here. Unset, a document is as old as the last deploy.
+RENDER_ROOT = Path(os.environ["RENDER_ROOT"]).resolve() if os.environ.get("RENDER_ROOT") else None
+
+# This process, as the Chrome that renders those documents reaches it.
+API_ORIGIN = os.environ.get("API_ORIGIN", "http://127.0.0.1:8001")

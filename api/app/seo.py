@@ -323,20 +323,23 @@ def feed() -> str:
     )
 
 
-def sitemap() -> str:
+def routes() -> list[tuple[str, datetime | None]]:
+    """Every public page and when it last changed, where that is known. The sitemap
+    lists them, and they are the routes that have a prerendered document."""
     with db.connect() as connection:
-        slugs = db.rows(
+        posts = db.rows(
             connection,
             "SELECT slug, updated_at FROM posts WHERE draft = 0 ORDER BY published_on DESC",
         )
+    sections = [(path, None) for path in ("/projects", "/art", "/cv", "/blog")]
+    return sections + [(f"/blog/{row['slug']}", row["updated_at"]) for row in posts]
 
-    urls = [f"{config.SITE_ORIGIN}{path}" for path in ("/projects", "/art", "/cv", "/blog")]
-    entries = [f"  <url><loc>{escape(url)}</loc></url>" for url in urls]
-    entries += [
-        f"  <url><loc>{escape(config.SITE_ORIGIN)}/blog/{escape(row['slug'])}</loc>"
-        f"<lastmod>{row['updated_at'].date().isoformat()}</lastmod></url>"
-        for row in slugs
-    ]
+
+def sitemap() -> str:
+    entries = []
+    for path, updated in routes():
+        lastmod = "" if updated is None else f"<lastmod>{updated.date().isoformat()}</lastmod>"
+        entries.append(f"  <url><loc>{escape(config.SITE_ORIGIN + path)}</loc>{lastmod}</url>")
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'

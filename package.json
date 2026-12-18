@@ -20,12 +20,12 @@
     "nginx": "node tools/deploy/nginx.mjs"
   },
   "dependencies": {
-    "@srljs/core": "1.3.0-ssr.1",
+    "@srljs/core": "1.3.0-ssr.2",
     "marked": "18.0.10"
   },
   "devDependencies": {
     "@fontsource-variable/inter": "5.3.0",
-    "@srljs/cli": "1.3.0-ssr.1",
+    "@srljs/cli": "1.3.0-ssr.2",
     "@tailwindcss/cli": "4.3.3",
     "@types/mocha": "^10.0.10",
     "@types/node": "26.3.0",

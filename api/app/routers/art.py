@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import db, media
+from .. import db, media, snapshots
 from ..auth import require_writer
 from ..models import ArtBody, ArtPatch, art_json
 
-router = APIRouter(prefix="/api/art", tags=["art"])
+router = APIRouter(prefix="/api/art", tags=["art"], dependencies=[snapshots.follow("/art")])
 
 COLUMNS = {
     "title": "title",

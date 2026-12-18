@@ -1,10 +1,10 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import db
+from .. import db, snapshots
 from ..auth import require_writer
 from ..models import CvItemBody, CvItemPatch, CvSectionBody, CvSectionPatch, Reorder, cv_section_json
 
-router = APIRouter(prefix="/api/cv", tags=["cv"])
+router = APIRouter(prefix="/api/cv", tags=["cv"], dependencies=[snapshots.follow("/cv")])
 
 
 def _sections(connection):

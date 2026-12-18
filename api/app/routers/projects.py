@@ -1,10 +1,12 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import db, github, packages
+from .. import db, github, packages, snapshots
 from ..auth import require_writer
 from ..models import ProjectBody, ProjectPatch, Reorder, project_json
 
-router = APIRouter(prefix="/api/projects", tags=["projects"])
+# Every page, because the rail's two totals count what a project's package reports in
+# place of its repository.
+router = APIRouter(prefix="/api/projects", tags=["projects"], dependencies=[snapshots.follow()])
 
 COLUMNS = {
     "name": "name",

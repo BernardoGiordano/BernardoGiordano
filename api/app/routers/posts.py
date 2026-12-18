@@ -2,7 +2,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from .. import auth, db, media, seo
+from .. import auth, db, media, seo, snapshots
 from ..auth import require_writer
 from ..models import PostBody, PostPatch, post_json
 
@@ -121,7 +121,13 @@ def _write_tags(connection, post_id: int, tags):
 # A post is the title, the description and the og:image of /blog/<slug>, and that
 # document is rendered once and kept, so all three writes below end by dropping
 # what was rendered before them. After the commit rather than inside it, so a
-# render racing the write cannot store the rows it is replacing.
+# render racing the write cannot store the rows it is replacing. The post's own
+# page and the list are the two documents that show it.
+def _published(slug: str) -> None:
+    seo.forget_shells()
+    snapshots.changed("/blog", f"/blog/{slug}")
+
+
 @router.post("", status_code=201)
 def create_post(body: PostBody, request: Request, _=Depends(require_writer)):
     with db.connect() as connection:
@@ -145,7 +151,7 @@ def create_post(body: PostBody, request: Request, _=Depends(require_writer)):
             srcset=media.srcset(connection, row["cover_url"]),
         )
 
-    seo.forget_shells()
+    _published(body.slug)
     return answer
 
 
@@ -175,7 +181,7 @@ def update_post(post_id: int, patch: PostPatch, _=Depends(require_writer)):
         tags = _tags_for(connection, [post_id]).get(post_id, [])
         answer = post_json(row, tags, include_body=True, srcset=media.srcset(connection, row["cover_url"]))
 
-    seo.forget_shells()
+    _published(row["slug"])
     return answer
 
 
@@ -184,4 +190,6 @@ def delete_post(post_id: int, _=Depends(require_writer)):
     with db.connect() as connection:
         db.execute(connection, "DELETE FROM posts WHERE id = %s", (post_id,))
 
+    # The deleted post's URL gets the fallback, so only the list changes.
     seo.forget_shells()
+    snapshots.changed("/blog")

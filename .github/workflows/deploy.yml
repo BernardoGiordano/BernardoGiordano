@@ -87,7 +87,7 @@ jobs:
       - name: Check the edge's cache policy
         run: npm run nginx -- --check
 
-      # Plain ssh rather than a third-party action: the whole deployment is two
+      # Plain ssh rather than a third-party action: the whole deployment is three
       # rsyncs and one restart, and this way the credential never leaves the job.
       - name: Authorise
         env:
@@ -116,10 +116,24 @@ jobs:
             -e "ssh -i ~/.ssh/id_deploy" \
             api/ "$TARGET:${APP_DIR}/api/"
 
+      # The whole build, report included, beside the packages that can render it.
+      # app/snapshots.py runs `srl prerender` there after a write. -R keeps the paths,
+      # and --delete reaches only into dist/web, so node_modules stays.
+      - name: Push the renderer
+        env:
+          TARGET: ${{ secrets.USERNAME }}@${{ secrets.HOST }}
+        run: |
+          rsync -azR --delete --checksum \
+            -e "ssh -i ~/.ssh/id_deploy" \
+            package.json package-lock.json dist/web/ "$TARGET:${APP_DIR}/render/"
+
       # `init-db` is CREATE TABLE IF NOT EXISTS throughout, so running it on every
       # deploy applies a new table and does nothing otherwise. A column change is
       # still a hand-written ALTER; this is not a migration framework and does not
       # pretend to be one.
+      #
+      # The renderer's packages are installed only where api.env sets RENDER_ROOT,
+      # because that server also needs Node and Chrome. No install script runs there.
       - name: Install, migrate, restart
         env:
           TARGET: ${{ secrets.USERNAME }}@${{ secrets.HOST }}
@@ -135,6 +149,9 @@ jobs:
             }
             set -a; . ${APP_DIR}/api.env; set +a
             .venv/bin/python tools/manage.py init-db
+            if [ -n "\${RENDER_ROOT:-}" ]; then
+              (cd "\$RENDER_ROOT" && npm ci --ignore-scripts --no-audit --no-fund)
+            fi
             sudo supervisorctl restart santella-api
           REMOTE
 
