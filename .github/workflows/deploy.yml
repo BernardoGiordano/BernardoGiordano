@@ -64,10 +64,11 @@ jobs:
       # against.
       #
       # The build also prerenders every route the live sitemap lists into
-      # <route>/index.html, reading the live API. app/seo.py serves that document
-      # with the per-URL head. A prerender that fails fails the deploy, and so does
-      # a live site that does not answer. A manual run with prerender unticked
-      # builds index.html alone, which deploys a fix while the API is down.
+      # <route>/index.html, reading the live API. The server writes the per-URL
+      # head into each one before nginx serves it, because this job has no
+      # database. A prerender that fails fails the deploy, and so does a live site
+      # that does not answer. A manual run with prerender unticked builds
+      # index.html alone, which deploys a fix while the API is down.
       - name: Build
         env:
           PRERENDER: ${{ github.event_name != 'workflow_dispatch' || inputs.prerender }}
@@ -87,7 +88,7 @@ jobs:
       - name: Check the edge's cache policy
         run: npm run nginx -- --check
 
-      # Plain ssh rather than a third-party action: the whole deployment is three
+      # Plain ssh rather than a third-party action: the whole deployment is four
       # rsyncs and one restart, and this way the credential never leaves the job.
       - name: Authorise
         env:
@@ -99,14 +100,9 @@ jobs:
           chmod 600 ~/.ssh/id_deploy
           ssh-keyscan -H "$HOST" >> ~/.ssh/known_hosts 2>/dev/null
 
-      - name: Push the static tree
-        env:
-          TARGET: ${{ secrets.USERNAME }}@${{ secrets.HOST }}
-        run: |
-          rsync -az --delete --checksum \
-            -e "ssh -i ~/.ssh/id_deploy" \
-            dist/web/public/ "$TARGET:${WEB_DIR}/"
-
+      # The application and the renderer go first, because the step that puts the
+      # documents in place runs the new application on the renderer's copy of the
+      # build.
       - name: Push the application
         env:
           TARGET: ${{ secrets.USERNAME }}@${{ secrets.HOST }}
@@ -127,6 +123,18 @@ jobs:
             -e "ssh -i ~/.ssh/id_deploy" \
             package.json package-lock.json dist/web/ "$TARGET:${APP_DIR}/render/"
 
+      # Everything but the route documents, which only the server writes. The
+      # previous build's files stay, because the documents still being served
+      # name them.
+      - name: Push the static tree
+        env:
+          TARGET: ${{ secrets.USERNAME }}@${{ secrets.HOST }}
+        run: |
+          rsync -az --checksum \
+            --exclude '/*/index.html' --exclude '/*/**/index.html' \
+            -e "ssh -i ~/.ssh/id_deploy" \
+            dist/web/public/ "$TARGET:${WEB_DIR}/"
+
       # `init-db` is CREATE TABLE IF NOT EXISTS throughout, so running it on every
       # deploy applies a new table and does nothing otherwise. A column change is
       # still a hand-written ALTER; this is not a migration framework and does not
@@ -134,7 +142,12 @@ jobs:
       #
       # The renderer's packages are installed only where api.env sets RENDER_ROOT,
       # because that server also needs Node and Chrome. No install script runs there.
-      - name: Install, migrate, restart
+      #
+      # `put-documents` writes the head for each route into the build's documents,
+      # from the database, and renames each into the web root. It removes every
+      # other document, so a route the build has no document for goes to the
+      # application until the worker renders it.
+      - name: Install, migrate, put the documents in place, restart
         env:
           TARGET: ${{ secrets.USERNAME }}@${{ secrets.HOST }}
         run: |
@@ -149,11 +162,23 @@ jobs:
             }
             set -a; . ${APP_DIR}/api.env; set +a
             .venv/bin/python tools/manage.py init-db
+            .venv/bin/python tools/manage.py put-documents ${APP_DIR}/render/dist/web/public
             if [ -n "\${RENDER_ROOT:-}" ]; then
               (cd "\$RENDER_ROOT" && npm ci --ignore-scripts --no-audit --no-fund)
             fi
             sudo supervisorctl restart santella-api
           REMOTE
+
+      # No document names the previous build's files now. The excludes keep the
+      # documents out of the deletion.
+      - name: Remove the previous build's files
+        env:
+          TARGET: ${{ secrets.USERNAME }}@${{ secrets.HOST }}
+        run: |
+          rsync -az --delete --checksum \
+            --exclude '/*/index.html' --exclude '/*/**/index.html' \
+            -e "ssh -i ~/.ssh/id_deploy" \
+            dist/web/public/ "$TARGET:${WEB_DIR}/"
 
       - name: Verify
         env:
@@ -164,7 +189,10 @@ jobs:
             'curl -fsS -o /dev/null -w "api %{http_code}\n" http://127.0.0.1:8001/api/site'
           curl -fsS -o /dev/null -w "site %{http_code}\n" https://santella.dev/projects
           if [ -f dist/web/public/projects/index.html ]; then
-            curl -fsS https://santella.dev/projects | grep -q '<projects-page' \
+            page=$(curl -fsS https://santella.dev/projects)
+            grep -q '<projects-page' <<<"$page" \
               || { echo "/projects answered without its prerendered page" >&2; exit 1; }
-            echo "prerendered /projects served"
+            grep -q 'property="og:title"' <<<"$page" \
+              || { echo "/projects answered without its head" >&2; exit 1; }
+            echo "finished /projects served"
           fi

@@ -74,13 +74,15 @@ UPLOAD_MAX_BYTES = int(os.environ.get("UPLOAD_MAX_BYTES", str(20 * 1024 * 1024))
 IMAGE_WIDTHS = (240, 480, 960, 1600)
 IMAGE_QUALITY = int(os.environ.get("IMAGE_QUALITY", "82"))
 
-# The build's public tree. Set, this process answers every navigation with the
-# document the build wrote for the URL, or the fallback, plus a per-URL head.
+# The served public tree. Set, this process keeps a finished document per
+# published route there, and answers a navigation nginx sends it with that
+# document, or with the fallback and the head for the URL.
 WEB_ROOT = Path(os.environ["WEB_ROOT"]).resolve() if os.environ.get("WEB_ROOT") else None
 
 # Where the site's package.json, its node_modules and its build, dist/web, sit on
-# this machine. Set, a write renders the prerendered documents it touched again,
-# which needs Node and Chrome here. Unset, a document is as old as the last deploy.
+# this machine. Set, a write renders the documents it touched again, which needs
+# Node and Chrome here. Unset, a write rewrites only their heads, and a body is as
+# old as the last deploy.
 RENDER_ROOT = Path(os.environ["RENDER_ROOT"]).resolve() if os.environ.get("RENDER_ROOT") else None
 
 # This process, as the Chrome that renders those documents reaches it.

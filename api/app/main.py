@@ -3,7 +3,7 @@ import contextlib
 import logging
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db, packages, seo, snapshots
@@ -153,17 +153,21 @@ if config.MEDIA_ROOT.exists():
 
 
 # With WEB_ROOT set this process answers every navigation. In production nginx
-# serves the files and sends each URL that is not one here. In development this
-# process is the whole stack and serves the files too.
+# serves the files and the finished documents, and sends here each URL that has
+# neither. In development this process is the whole stack and serves them too.
 if config.WEB_ROOT is not None:
 
-    @app.get("/{path:path}")
-    def shell(path: str, request: Request):
+    @app.api_route("/{path:path}", methods=["GET", "HEAD"])
+    def page(path: str, request: Request):
         candidate = (config.WEB_ROOT / path).resolve()
         if path and candidate.is_file() and candidate.is_relative_to(config.WEB_ROOT):
             return FileResponse(candidate)
 
-        return Response(
-            seo.shell(config.WEB_ROOT, request.url.path),
-            media_type="text/html; charset=utf-8",
-        )
+        finished = snapshots.document(request.url.path)
+        if finished is not None:
+            return FileResponse(finished, media_type="text/html; charset=utf-8")
+
+        # A URL with no document of its own: a tag, a post not rendered yet, a
+        # page that does not exist. One profile query each.
+        fallback = (config.WEB_ROOT / snapshots.FALLBACK).read_text("utf-8")
+        return HTMLResponse(seo.finish(fallback, request.url.path))

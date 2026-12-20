@@ -1,10 +1,7 @@
 import html
 import re
-import threading
-from collections import OrderedDict
 from datetime import datetime, timezone
 from email.utils import format_datetime
-from pathlib import Path
 from typing import NamedTuple
 from xml.sax.saxutils import escape
 
@@ -12,15 +9,19 @@ from . import config, db, media
 
 # Every document leaves the build with the same <head>, so no page has a <title>
 # a crawler can read for its URL or a description a social card can quote. This
-# injects the four tags that matter into each document's head per URL, and
-# serves the two documents a blog is expected to have. The body is the build's:
-# a prerendered route's own document, or the empty fallback.
+# writes the four tags that matter into a document's head for its URL, and
+# serves the two documents a blog is expected to have. app/snapshots.py finishes
+# each document with it and puts the result where nginx serves it.
 
 TITLE = re.compile(r"<title>.*?</title>", re.S)
 DESCRIPTION = re.compile(r'<meta name="description" content=".*?"\s*/?>', re.S)
 
+# The social tags `write_head` adds, each with the whitespace before it. A head
+# written again drops the old ones first.
+SOCIAL = re.compile(r'\s*<meta (?:property="og:|name="twitter:)[^>]*>')
+
 # Where the router sends `/`. The front door is answered with this route's
-# document and title, so it paints as early as the page it becomes.
+# document, so it paints as early as the page it becomes.
 FRONT_ROUTE = "/projects"
 
 
@@ -28,10 +29,6 @@ class Head(NamedTuple):
     title: str
     description: str
     image: str | None
-
-    # The URL names a post that is not published now. Its prerendered document
-    # may still hold the post, so the URL gets the fallback instead.
-    unpublished: bool = False
 
 
 def _absolute(url: str) -> str:
@@ -66,7 +63,9 @@ def _first_paragraph(markdown: str, limit: int = 200) -> str:
 
 def describe(path: str) -> Head:
     """Title, description and image for one URL. One query at most, and a miss
-    falls back to the site's own description rather than failing the page."""
+    falls back to the site's own description rather than failing the page. A post
+    that is not published gets the site's head, like any URL the site does not
+    have."""
     with db.connect() as connection:
         profile = db.one(connection, "SELECT name, headline, bio, avatar_url FROM profile WHERE id = 1")
         site_title = profile["name"] or config.SITE_TITLE
@@ -81,7 +80,7 @@ def describe(path: str) -> Head:
                 (match.group(1),),
             )
             if post is None:
-                return Head(site_title, site_description, avatar, unpublished=True)
+                return Head(site_title, site_description, avatar)
             summary = post["summary"] or _first_paragraph(post["body"])
             return Head(f"{post['title']} — {site_title}", summary, post["cover_url"] or avatar)
 
@@ -102,12 +101,13 @@ def describe(path: str) -> Head:
         return Head(site_title, site_description, avatar)
 
 
-def render_shell(document: str, path: str, head: Head) -> str:
+def write_head(document: str, path: str, head: Head) -> str:
+    """`document` with the title, description and social tags `head` gives `path`.
+    Only the head is rewritten, because a prerendered body can hold a <title> of
+    its own, inside an inline SVG. Writing a head twice gives the same document."""
     url = f"{config.SITE_ORIGIN}{path}"
     image = _absolute(media.shareable(head.image)) if head.image else None
 
-    # Only the head is rewritten. A prerendered body can hold a <title> of its
-    # own, inside an inline SVG.
     top, end, body = document.partition("</head>")
     top = TITLE.sub(f"<title>{html.escape(head.title)}</title>", top, count=1)
     top = DESCRIPTION.sub(
@@ -115,104 +115,13 @@ def render_shell(document: str, path: str, head: Head) -> str:
         top,
         count=1,
     )
-    return f"{top}  {_meta(head.title, head.description, url, image)}\n  {end}{body}"
+    top = SOCIAL.sub("", top).rstrip()
+    return f"{top}\n    {_meta(head.title, head.description, url, image)}\n  {end}{body}"
 
 
-# The rendered document, kept rather than rebuilt.
-#
-# It is a pure function of three things: the bytes of the document the URL
-# picks, the URL, and the rows `describe` reads. The first changes on deploy, the
-# third when the owner edits their profile or a post, and the second is a small
-# set — four sections plus one path per published post. Every navigation used to
-# pay a disk read and a profile query for a document that had not changed since
-# the last one, at the head of a chain everything else on the page waits behind.
-#
-# Bounded and LRU because the catch-all answers every URL that is not a file, so
-# the key set is whatever anyone asks for and not only what the site links to. A
-# sweep of invented paths evicts, it does not grow.
-_SHELL_LIMIT = 256
-
-# Guards the two below together. Endpoints are sync `def`, so FastAPI runs them
-# in a worker thread and two readers really are concurrent here.
-_lock = threading.Lock()
-
-# Bumped by `forget_shells`. A render that started before a write must not store
-# what it read before it, so a result is kept only if the generation it began in
-# is still current.
-_generation = 0
-
-# URL -> (document, stamp, rendered). The stamp is the (mtime, size) of the
-# document the URL picked. A deploy rsyncs new documents and restarts this
-# process, so the stamp is not what makes production correct — development,
-# where the files change under a running server, is.
-_shells = OrderedDict()
-
-# A path segment srl's build will write a document under. ADR-0144.
-SEGMENT = re.compile(r"[a-z0-9][a-z0-9._-]*")
-
-
-def _stamp(document: Path) -> tuple[int, int]:
-    info = document.stat()
-    return info.st_mtime_ns, info.st_size
-
-
-def _document(web_root: Path, path: str) -> tuple[Path, tuple[int, int]]:
-    """The document that answers one URL, and its stamp. srl writes a prerendered
-    route where a static host's directory index finds it, so `/projects` is
-    `projects/index.html`. `/` gets the document of the route it redirects to.
-    Every other URL gets the fallback, `index.html`. A segment that breaks srl's
-    rule has no document, which also keeps `..` and `/assets/` out."""
-    segments = (FRONT_ROUTE if path == "/" else path).split("/")
-    if (
-        len(segments) > 1
-        and segments[0] == ""
-        and segments[1] != "assets"
-        and all(SEGMENT.fullmatch(segment) for segment in segments[1:])
-    ):
-        prerendered = web_root.joinpath(*segments[1:], "index.html")
-        try:
-            return prerendered, _stamp(prerendered)
-        except (FileNotFoundError, NotADirectoryError):
-            pass
-    fallback = web_root / "index.html"
-    return fallback, _stamp(fallback)
-
-
-def forget_shells() -> None:
-    """Drop every rendered document. Called by the endpoints that write the rows
-    `describe` reads — the profile and the posts — because a title the owner just
-    changed must not keep being served from before they did."""
-    global _generation
-    with _lock:
-        _generation += 1
-        _shells.clear()
-
-
-def shell(web_root: Path, path: str) -> str:
-    """The document one URL is answered with: `render_shell` at most once per
-    (build, edit, URL), and a dict lookup for every request after that."""
-    document, stamp = _document(web_root, path)
-
-    with _lock:
-        generation = _generation
-        kept = _shells.get(path)
-        if kept is not None and kept[0] == document and kept[1] == stamp:
-            _shells.move_to_end(path)
-            return kept[2]
-
-    # Outside the lock: this is the query, and two readers racing the same cold
-    # path is one wasted render rather than one blocking the other.
-    head = describe(path)
-    served = web_root / "index.html" if head.unpublished else document
-    rendered = render_shell(served.read_text("utf-8"), path, head)
-
-    with _lock:
-        if generation == _generation:
-            _shells[path] = (document, stamp, rendered)
-            _shells.move_to_end(path)
-            while len(_shells) > _SHELL_LIMIT:
-                _shells.popitem(last=False)
-    return rendered
+def finish(document: str, path: str) -> str:
+    """`document` with the head `path` gets from the database."""
+    return write_head(document, path, describe(path))
 
 
 def _element(name: str, value) -> str:

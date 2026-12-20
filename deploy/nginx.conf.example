@@ -1,13 +1,12 @@
 # santella.dev — the static tree plus one Python process. One file: nothing here
 # includes anything but nginx's own mime.types.
 #
-# The one thing worth reading twice is `try_files $uri @app`: a URL that is not a
-# file on disk goes to the application. It returns the document the build
-# prerendered for that URL, or index.html, with the per-URL <title>, description
-# and og: tags injected. Serving the documents statically instead would be faster
-# and would give every page in the site the same social card, which is the whole
-# problem app/seo.py exists to solve. A prerendered route is a directory, so
-# `try_files $uri` skips it too.
+# The one thing worth reading twice is `try_files $uri/index.html @app`. A route
+# whose finished document is on disk is served from it, and any other route goes
+# to the application. app/snapshots.py is the only writer of those documents: it
+# writes the per-URL <title>, description and og: tags into each one and renames
+# it into place, so nginx never serves the build's unfinished copy. `/` gets the
+# /projects document, because that is where the router sends it.
 #
 # Every location that states a `Cache-Control` is generated, between the two
 # markers at the bottom, by `tools/deploy/nginx.mjs` from `dist/web/artifact.json`
@@ -194,11 +193,27 @@ server {
         try_files $uri =404;
     }
 
-    # Everything else is a route. The application answers it with the document the
-    # build prerendered for it, or index.html, plus the per-URL title and og: tags
-    # app/seo.py injects. Every document gets the class the artifact gives index.html.
+    # Everything else is a route. A route with a finished document on disk is
+    # answered from it, with an ETag, so a repeat visit gets a 304. The
+    # application answers a route with none: a tag, a post not rendered yet, a
+    # page that does not exist. Every document gets the class the artifact gives
+    # index.html.
+    location = / {
+        try_files /projects/index.html @app;
+        add_header Cache-Control "private, no-cache";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options    "nosniff" always;
+        add_header Referrer-Policy           "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options           "DENY" always;
+    }
+
     location / {
-        try_files $uri @app;
+        try_files $uri/index.html @app;
+        add_header Cache-Control "private, no-cache";
+        add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+        add_header X-Content-Type-Options    "nosniff" always;
+        add_header Referrer-Policy           "strict-origin-when-cross-origin" always;
+        add_header X-Frame-Options           "DENY" always;
     }
 
     location @app {

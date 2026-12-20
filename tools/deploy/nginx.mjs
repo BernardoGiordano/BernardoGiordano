@@ -24,11 +24,12 @@
  * one, and `/assets/app-root-*.js` must not be answered by the rule that exists
  * to 404 file-shaped paths.
  *
- * A prerendered document gets no location. `public/blog/a-post/index.html` would
- * otherwise make `/blog/` a prefix that nginx answers from disk, without the head
- * app/seo.py injects, and with a 404 for every post the build did not prerender.
- * Its URL is a directory, so `try_files $uri @app` already sends it to the
- * application, which picks the document.
+ * A prerendered document gets no location of its own. `public/blog/a-post/index.html`
+ * would otherwise make `/blog/` a prefix, with a 404 for every post that has no
+ * document. `location /` serves a route's finished document when one is on disk
+ * and sends the route to the application otherwise. app/snapshots.py writes every
+ * document there, with the head for its URL, so nginx never serves the build's
+ * unfinished copy.
  */
 
 import { readFileSync, writeFileSync } from 'node:fs';
@@ -60,6 +61,9 @@ const SECURITY = [
  */
 const FILE_EXTENSIONS =
   'avif|css|gif|ico|jpe?g|js|json|map|md|mjs|png|svg|txt|wasm|webp|woff2?|xml';
+
+/** Where the router sends `/`. `FRONT_ROUTE` in app/seo.py says the same. */
+const FRONT_ROUTE = '/projects';
 
 /** @param {string} head @param {string[]} lines */
 function block(head, lines) {
@@ -136,10 +140,22 @@ function policy(artifactRoot) {
     `    # A file-shaped path that is not on disk is 404, not the shell.`,
     block(`location ~* ^/.+\\.(?:${FILE_EXTENSIONS})$`, ['try_files $uri =404;']),
     '',
-    '    # Everything else is a route. The application answers it with the document the',
-    '    # build prerendered for it, or index.html, plus the per-URL title and og: tags',
-    '    # app/seo.py injects. Every document gets the class the artifact gives index.html.',
-    block('location /', ['try_files $uri @app;']),
+    '    # Everything else is a route. A route with a finished document on disk is',
+    '    # answered from it, with an ETag, so a repeat visit gets a 304. The',
+    '    # application answers a route with none: a tag, a post not rendered yet, a',
+    '    # page that does not exist. Every document gets the class the artifact gives',
+    '    # index.html.',
+    block('location = /', [
+      `try_files ${FRONT_ROUTE}/index.html @app;`,
+      `add_header Cache-Control "${header(document.cache)}";`,
+      ...SECURITY,
+    ]),
+    '',
+    block('location /', [
+      'try_files $uri/index.html @app;',
+      `add_header Cache-Control "${header(document.cache)}";`,
+      ...SECURITY,
+    ]),
     '',
     block('location @app', [
       'proxy_pass http://santella_api;',

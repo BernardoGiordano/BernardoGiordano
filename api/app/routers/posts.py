@@ -2,7 +2,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from .. import auth, db, media, seo, snapshots
+from .. import auth, db, media, snapshots
 from ..auth import require_writer
 from ..models import PostBody, PostPatch, post_json
 
@@ -118,13 +118,12 @@ def _write_tags(connection, post_id: int, tags):
         db.many(connection, "INSERT INTO post_tags (post_id, tag) VALUES (%s, %s)", [(post_id, tag) for tag in cleaned])
 
 
-# A post is the title, the description and the og:image of /blog/<slug>, and that
-# document is rendered once and kept, so all three writes below end by dropping
-# what was rendered before them. After the commit rather than inside it, so a
-# render racing the write cannot store the rows it is replacing. The post's own
-# page and the list are the two documents that show it.
+# The post's own page and the list are the two documents that show a post. A
+# post made a draft, or given a new slug, leaves a document nginx would keep
+# serving, so it goes before the write answers. After the commit, so the routes
+# read are the ones the write left.
 def _published(slug: str) -> None:
-    seo.forget_shells()
+    snapshots.withdraw()
     snapshots.changed("/blog", f"/blog/{slug}")
 
 
@@ -190,6 +189,6 @@ def delete_post(post_id: int, _=Depends(require_writer)):
     with db.connect() as connection:
         db.execute(connection, "DELETE FROM posts WHERE id = %s", (post_id,))
 
-    # The deleted post's URL gets the fallback, so only the list changes.
-    seo.forget_shells()
+    # The deleted post's document goes now, and only the list changes.
+    snapshots.withdraw()
     snapshots.changed("/blog")

@@ -1,8 +1,10 @@
-"""The prerendered documents, rendered again after a write.
+"""The documents, rendered again after a write.
 
-`srl prerender` is replaced by a script that records what it was asked for, so this
-is about which routes a write names, how a burst of writes becomes one run, and what
-happens when a run fails. `seo.routes` is stubbed, since no database is read.
+`srl prerender` is replaced by a script that records what it was asked for and
+writes a document per route, so this is about which routes a write names, how a
+burst of writes becomes one run, what lands in the served tree, and what happens
+when a run fails. `seo.routes` and `seo.describe` are stubbed, since no database
+is read.
 """
 
 import importlib
@@ -19,14 +21,26 @@ from app import config, main, routers, seo, snapshots
 
 PUBLISHED = ["/projects", "/art", "/cv", "/blog", "/blog/a-post"]
 
+FALLBACK = "<html><head><title>x</title></head><body><app-root></app-root></body></html>"
+
 FAKE_SRL = """#!{python}
 import json, os, sys, time
 routes = [value for flag, value in zip(sys.argv, sys.argv[1:]) if flag == "--route"]
+out = sys.argv[sys.argv.index("--out") + 1]
 with open("runs.jsonl", "a") as runs:
     runs.write(json.dumps({{"argv": sys.argv[1:], "routes": routes, "env": sorted(os.environ)}}) + "\\n")
 if "/slow" in routes:
     time.sleep(60)
-sys.exit(1 if "/art" in routes and os.path.exists("art-fails") else 0)
+if "/art" in routes and os.path.exists("art-fails"):
+    sys.exit(1)
+if os.path.exists("deploy-lands"):
+    with open(os.path.join("served", "index.html"), "w") as fallback:
+        fallback.write("the next build")
+for route in routes:
+    folder = os.path.join(out, *route.split("/")[1:])
+    os.makedirs(folder, exist_ok=True)
+    with open(os.path.join(folder, "index.html"), "w") as document:
+        document.write("<html><head><title>x</title></head><body>rendered " + route + "</body></html>")
 """
 
 
@@ -36,11 +50,18 @@ def render_root(tmp_path, monkeypatch):
     srl.parent.mkdir(parents=True)
     srl.write_text(FAKE_SRL.format(python=sys.executable), "utf-8")
     srl.chmod(0o755)
+    public = tmp_path / "dist" / "web" / "public"
+    public.mkdir(parents=True)
+    (public / "index.html").write_text(FALLBACK, "utf-8")
+    served = tmp_path / "served"
+    served.mkdir()
+    (served / "index.html").write_text(FALLBACK, "utf-8")
     monkeypatch.setattr(config, "RENDER_ROOT", tmp_path)
-    monkeypatch.setattr(config, "WEB_ROOT", tmp_path / "served")
+    monkeypatch.setattr(config, "WEB_ROOT", served)
     monkeypatch.setattr(config, "API_ORIGIN", "http://127.0.0.1:8001")
     monkeypatch.setattr(snapshots, "SETTLE_SECONDS", 0.2)
     monkeypatch.setattr(seo, "routes", lambda: [(path, None) for path in PUBLISHED])
+    monkeypatch.setattr(seo, "describe", lambda path: seo.Head(f"title {path}", "", None))
     snapshots.start()
     yield tmp_path
     snapshots.stop()
@@ -70,20 +91,65 @@ def test_a_burst_of_writes_is_one_run(render_root):
     assert len(_runs(render_root, 1)) == 1
 
 
-def test_the_command_names_the_build_the_served_tree_and_this_process(render_root):
+def test_the_command_names_the_build_a_staging_directory_and_this_process(render_root):
     snapshots.changed("/cv")
 
     (run,) = _runs(render_root, 1)
 
+    staging = run["argv"][4]
     assert run["argv"] == [
         "prerender",
         "--artifact", str(render_root / "dist" / "web"),
-        "--out", str(render_root / "served"),
+        "--out", staging,
         "--route", "/cv",
         "--proxy", "/api/=http://127.0.0.1:8001",
         "--proxy", "/auth/=http://127.0.0.1:8001",
         "--proxy", "/media/=http://127.0.0.1:8001",
     ]
+    assert staging != str(render_root / "served")
+
+
+def _settled(file, text):
+    """`file`'s content, once it holds `text`."""
+    deadline = time.monotonic() + 10
+    while time.monotonic() < deadline:
+        if file.exists() and text in (content := file.read_text("utf-8")):
+            return content
+        time.sleep(0.02)
+    raise AssertionError(f"{file} never held {text!r}")
+
+
+def test_a_rendered_document_is_finished_and_put_in_place(render_root):
+    snapshots.changed("/blog/a-post")
+
+    document = _settled(render_root / "served" / "blog" / "a-post" / "index.html", "rendered")
+
+    assert "rendered /blog/a-post" in document
+    assert "<title>title /blog/a-post</title>" in document
+    assert 'property="og:title"' in document
+
+
+def test_a_deploy_during_a_render_drops_its_documents(render_root):
+    (render_root / "deploy-lands").touch()
+    snapshots.changed("/cv")
+
+    _runs(render_root, 1)
+    time.sleep(0.5)
+
+    assert not (render_root / "served" / "cv").exists()
+
+
+def test_a_post_withdrawn_during_a_render_gets_no_document(render_root, monkeypatch):
+    snapshots.changed("/blog/a-post")
+    _runs(render_root, 1)
+    monkeypatch.setattr(seo, "routes", lambda: [(path, None) for path in PUBLISHED if path != "/blog/a-post"])
+    snapshots.changed("/blog")
+
+    _runs(render_root, 2)
+    time.sleep(0.5)
+
+    assert not (render_root / "served" / "blog" / "a-post").exists()
+    assert (render_root / "served" / "blog" / "index.html").exists()
 
 
 def test_chrome_never_sees_the_database_password(render_root, monkeypatch):
@@ -132,13 +198,28 @@ def test_stopping_ends_a_run_in_progress(render_root, monkeypatch):
     assert time.monotonic() - started < 5
 
 
-def test_without_a_render_root_nothing_runs(tmp_path, monkeypatch):
-    monkeypatch.setattr(config, "RENDER_ROOT", None)
+def test_without_a_web_root_nothing_runs(monkeypatch):
+    monkeypatch.setattr(config, "WEB_ROOT", None)
     snapshots.start()
     snapshots.changed("/cv")
     snapshots.everything_changed()
 
     assert snapshots._worker is None
+
+
+def test_without_a_renderer_heads_are_written_again(render_root, monkeypatch):
+    snapshots.stop()
+    monkeypatch.setattr(config, "RENDER_ROOT", None)
+    cv = render_root / "served" / "cv" / "index.html"
+    cv.parent.mkdir()
+    cv.write_text(seo.write_head(FALLBACK, "/cv", seo.Head("Old", "", None)), "utf-8")
+    snapshots.start()
+
+    snapshots.everything_changed()
+
+    document = _settled(cv, "title /cv")
+    assert "Old" not in document
+    assert not (render_root / "runs.jsonl").exists()
 
 
 @pytest.fixture

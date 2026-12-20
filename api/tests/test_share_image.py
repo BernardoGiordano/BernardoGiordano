@@ -1,7 +1,7 @@
 """The social card names an image a scraper can fetch and decode.
 
 Open Graph wants an absolute URL, and some link-preview scrapers cannot read
-WebP, which is the only format `media.store` writes. So the shell names a JPEG
+WebP, which is the only format `media.store` writes. So the head names a JPEG
 twin of the same variant on the site's own origin, written beside the WebP the
 first time a page needs it.
 
@@ -37,7 +37,7 @@ def _webp(root, mode, colour):
 
 
 def _og_image(image):
-    document = seo.render_shell(SHELL, "/blog/a-post", seo.Head("title", "description", image))
+    document = seo.write_head(SHELL, "/blog/a-post", seo.Head("title", "description", image))
     return re.search(r'property="og:image" content="([^"]*)"', document).group(1)
 
 

@@ -6,6 +6,8 @@ in the life of the site and a CLI framework would be more code than the commands
   refresh-stats [--force]      poll GitHub and the package registries now
   purge-sessions               drop expired sessions, old login attempts and
                                spent visit marks
+  put-documents <public dir>   finish a build's documents and put them in
+                               WEB_ROOT, for a deploy
 """
 
 import getpass
@@ -14,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app import auth, db, packages  # noqa: E402
+from app import auth, db, packages, snapshots  # noqa: E402
 from app.routers import visits  # noqa: E402
 
 
@@ -107,6 +109,11 @@ def purge_sessions():
         print(f"{visits.purge(connection)} visit marks dropped")
 
 
+def put_documents(source: str):
+    placed = snapshots.put_build(Path(source))
+    print(f"{len(placed)} documents put in place: {' '.join(placed)}")
+
+
 if __name__ == "__main__":
     command = sys.argv[1] if len(sys.argv) > 1 else ""
     if command == "init-db":
@@ -117,6 +124,8 @@ if __name__ == "__main__":
         refresh_stats("--force" in sys.argv)
     elif command == "purge-sessions":
         purge_sessions()
+    elif command == "put-documents" and len(sys.argv) == 3:
+        put_documents(sys.argv[2])
     else:
         print(__doc__)
         raise SystemExit(2)
