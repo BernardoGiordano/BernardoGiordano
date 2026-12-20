@@ -4,8 +4,6 @@ from .. import db, github, packages, snapshots
 from ..auth import require_writer
 from ..models import ProjectBody, ProjectPatch, Reorder, project_json
 
-# Every page, because the rail's two totals count what a project's package reports in
-# place of its repository.
 router = APIRouter(prefix="/api/projects", tags=["projects"], dependencies=[snapshots.follow()])
 
 COLUMNS = {

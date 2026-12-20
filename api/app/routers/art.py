@@ -4,7 +4,7 @@ from .. import db, media, snapshots
 from ..auth import require_writer
 from ..models import ArtBody, ArtPatch, art_json
 
-router = APIRouter(prefix="/api/art", tags=["art"], dependencies=[snapshots.follow("/art")])
+router = APIRouter(prefix="/api/art", tags=["art"], dependencies=[snapshots.follow()])
 
 COLUMNS = {
     "title": "title",

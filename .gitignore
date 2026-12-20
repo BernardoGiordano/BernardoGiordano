@@ -19,3 +19,6 @@ DEVELOPING.md
 .claude
 .env.local.example
 supervisor.conf.example
+
+# srl prerender keeps it beside the renderer. ADR-0155 in srl.
+render-record.json

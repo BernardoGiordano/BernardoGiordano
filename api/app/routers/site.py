@@ -4,7 +4,6 @@ from .. import db, media, packages, snapshots
 from ..auth import require_writer
 from ..models import LinkBody, LinkPatch, ProfilePatch, Reorder, link_json, profile_json, totals_json
 
-# Every page, because the rail shows the profile and the links.
 router = APIRouter(prefix="/api", tags=["site"], dependencies=[snapshots.follow()])
 
 PROFILE_COLUMNS = {

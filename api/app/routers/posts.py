@@ -118,13 +118,12 @@ def _write_tags(connection, post_id: int, tags):
         db.many(connection, "INSERT INTO post_tags (post_id, tag) VALUES (%s, %s)", [(post_id, tag) for tag in cleaned])
 
 
-# The post's own page and the list are the two documents that show a post. A
-# post made a draft, or given a new slug, leaves a document nginx would keep
-# serving, so it goes before the write answers. After the commit, so the routes
-# read are the ones the write left.
-def _published(slug: str) -> None:
+# A post made a draft, deleted or given a new slug leaves a document nginx would
+# keep serving, so it goes before the write answers. This runs after the commit,
+# so the published routes are the ones the write left.
+def _after_write() -> None:
     snapshots.withdraw()
-    snapshots.changed("/blog", f"/blog/{slug}")
+    snapshots.changed()
 
 
 @router.post("", status_code=201)
@@ -150,7 +149,7 @@ def create_post(body: PostBody, request: Request, _=Depends(require_writer)):
             srcset=media.srcset(connection, row["cover_url"]),
         )
 
-    _published(body.slug)
+    _after_write()
     return answer
 
 
@@ -180,7 +179,7 @@ def update_post(post_id: int, patch: PostPatch, _=Depends(require_writer)):
         tags = _tags_for(connection, [post_id]).get(post_id, [])
         answer = post_json(row, tags, include_body=True, srcset=media.srcset(connection, row["cover_url"]))
 
-    _published(row["slug"])
+    _after_write()
     return answer
 
 
@@ -189,6 +188,4 @@ def delete_post(post_id: int, _=Depends(require_writer)):
     with db.connect() as connection:
         db.execute(connection, "DELETE FROM posts WHERE id = %s", (post_id,))
 
-    # The deleted post's document goes now, and only the list changes.
-    snapshots.withdraw()
-    snapshots.changed("/blog")
+    _after_write()

@@ -53,8 +53,8 @@ async def _poll_forever():
                 log.info("stats refreshed: %s", result)
         except Exception:
             log.exception("stats refresh failed")
-        # Whether or not a count moved: view counts and relative dates did.
-        snapshots.everything_changed()
+        # Whether or not a count moved: view counts and relative dates may have.
+        snapshots.changed()
         await asyncio.sleep(config.GITHUB_REFRESH_HOURS * 3600)
 
 

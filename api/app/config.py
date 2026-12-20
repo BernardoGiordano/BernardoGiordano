@@ -80,9 +80,9 @@ IMAGE_QUALITY = int(os.environ.get("IMAGE_QUALITY", "82"))
 WEB_ROOT = Path(os.environ["WEB_ROOT"]).resolve() if os.environ.get("WEB_ROOT") else None
 
 # Where the site's package.json, its node_modules and its build, dist/web, sit on
-# this machine. Set, a write renders the documents it touched again, which needs
-# Node and Chrome here. Unset, a write rewrites only their heads, and a body is as
-# old as the last deploy.
+# this machine. srl keeps its render record here too. Set, a write renders again
+# the documents whose reads changed, which needs Node and Chrome here. Unset, a
+# write rewrites only the heads, and a body is as old as the last deploy.
 RENDER_ROOT = Path(os.environ["RENDER_ROOT"]).resolve() if os.environ.get("RENDER_ROOT") else None
 
 # This process, as the Chrome that renders those documents reaches it.

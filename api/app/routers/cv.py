@@ -4,7 +4,7 @@ from .. import db, snapshots
 from ..auth import require_writer
 from ..models import CvItemBody, CvItemPatch, CvSectionBody, CvSectionPatch, Reorder, cv_section_json
 
-router = APIRouter(prefix="/api/cv", tags=["cv"], dependencies=[snapshots.follow("/cv")])
+router = APIRouter(prefix="/api/cv", tags=["cv"], dependencies=[snapshots.follow()])
 
 
 def _sections(connection):

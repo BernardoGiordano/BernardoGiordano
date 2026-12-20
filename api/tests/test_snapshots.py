@@ -1,14 +1,16 @@
 """The documents, rendered again after a write.
 
-`srl prerender` is replaced by a script that records what it was asked for and
-writes a document per route, so this is about which routes a write names, how a
-burst of writes becomes one run, what lands in the served tree, and what happens
-when a run fails. `seo.routes` and `seo.describe` are stubbed, since no database
-is read.
+`srl prerender` is replaced by a script that records what it was asked for,
+writes a document for each route it renders, and leaves alone the routes listed
+in `unchanged`. So this is about how a burst of writes becomes one run, what
+lands in the served tree, and what happens when a run fails. Which routes a
+write touched is srl's to find. `seo.routes` and `seo.describe` are stubbed,
+since no database is read.
 """
 
 import importlib
 import json
+import os
 import pkgutil
 import sys
 import time
@@ -27,8 +29,12 @@ FAKE_SRL = """#!{python}
 import json, os, sys, time
 routes = [value for flag, value in zip(sys.argv, sys.argv[1:]) if flag == "--route"]
 out = sys.argv[sys.argv.index("--out") + 1]
+def document(route):
+    return os.path.join(out, *route.split("/")[1:], "index.html")
+present = [route for route in routes if os.path.exists(document(route))]
 with open("runs.jsonl", "a") as runs:
-    runs.write(json.dumps({{"argv": sys.argv[1:], "routes": routes, "env": sorted(os.environ)}}) + "\\n")
+    runs.write(json.dumps({{"argv": sys.argv[1:], "routes": routes, "present": present, "env": sorted(os.environ)}}) + "\\n")
+print("a warning", file=sys.stderr)
 if "/slow" in routes:
     time.sleep(60)
 if "/art" in routes and os.path.exists("art-fails"):
@@ -36,11 +42,17 @@ if "/art" in routes and os.path.exists("art-fails"):
 if os.path.exists("deploy-lands"):
     with open(os.path.join("served", "index.html"), "w") as fallback:
         fallback.write("the next build")
+unchanged = open("unchanged").read().split() if os.path.exists("unchanged") else []
+outcome = []
 for route in routes:
-    folder = os.path.join(out, *route.split("/")[1:])
-    os.makedirs(folder, exist_ok=True)
-    with open(os.path.join(folder, "index.html"), "w") as document:
-        document.write("<html><head><title>x</title></head><body>rendered " + route + "</body></html>")
+    if route in unchanged and route in present:
+        outcome.append({{"route": route, "file": document(route), "rendered": False, "reason": None}})
+        continue
+    os.makedirs(os.path.dirname(document(route)), exist_ok=True)
+    with open(document(route), "w") as file:
+        file.write("<html><head><title>x</title></head><body>rendered " + route + "</body></html>")
+    outcome.append({{"route": route, "file": document(route), "rendered": True, "reason": "a read changed"}})
+print(json.dumps(outcome))
 """
 
 
@@ -79,20 +91,20 @@ def _runs(root, count):
     raise AssertionError(f"waited for {count} runs, saw {runs}")
 
 
-def test_a_burst_of_writes_is_one_run(render_root):
-    snapshots.changed("/blog", "/blog/a-post")
-    snapshots.changed("/art")
-    snapshots.changed("/blog")
+def test_a_burst_of_writes_is_one_run_over_every_published_route(render_root):
+    snapshots.changed()
+    snapshots.changed()
+    snapshots.changed()
 
     (run,) = _runs(render_root, 1)
 
-    assert run["routes"] == ["/art", "/blog", "/blog/a-post"]
+    assert run["routes"] == PUBLISHED
     time.sleep(0.5)
     assert len(_runs(render_root, 1)) == 1
 
 
-def test_the_command_names_the_build_a_staging_directory_and_this_process(render_root):
-    snapshots.changed("/cv")
+def test_the_command_names_the_build_a_staging_directory_this_process_and_the_record(render_root):
+    snapshots.changed()
 
     (run,) = _runs(render_root, 1)
 
@@ -101,10 +113,12 @@ def test_the_command_names_the_build_a_staging_directory_and_this_process(render
         "prerender",
         "--artifact", str(render_root / "dist" / "web"),
         "--out", staging,
-        "--route", "/cv",
+        *(part for route in PUBLISHED for part in ("--route", route)),
         "--proxy", "/api/=http://127.0.0.1:8001",
         "--proxy", "/auth/=http://127.0.0.1:8001",
         "--proxy", "/media/=http://127.0.0.1:8001",
+        "--record", str(render_root / "render-record.json"),
+        "--json",
     ]
     assert staging != str(render_root / "served")
 
@@ -120,7 +134,7 @@ def _settled(file, text):
 
 
 def test_a_rendered_document_is_finished_and_put_in_place(render_root):
-    snapshots.changed("/blog/a-post")
+    snapshots.changed()
 
     document = _settled(render_root / "served" / "blog" / "a-post" / "index.html", "rendered")
 
@@ -129,9 +143,38 @@ def test_a_rendered_document_is_finished_and_put_in_place(render_root):
     assert 'property="og:title"' in document
 
 
+def test_a_route_srl_leaves_alone_keeps_its_body_and_gets_its_head(render_root):
+    cv = render_root / "served" / "cv" / "index.html"
+    cv.parent.mkdir()
+    cv.write_text(seo.write_head(FALLBACK.replace("<app-root></app-root>", "kept"), "/cv", seo.Head("Old", "", None)), "utf-8")
+    (render_root / "unchanged").write_text("/cv", "utf-8")
+
+    snapshots.changed()
+
+    (run,) = _runs(render_root, 1)
+    assert run["present"] == ["/cv"], "staging holds the documents nginx serves"
+    document = _settled(cv, "title /cv")
+    assert "kept" in document
+    assert "rendered" not in document
+    assert "Old" not in document
+    _settled(render_root / "served" / "art" / "index.html", "rendered /art")
+
+
+def test_a_document_that_would_not_change_is_not_written(render_root):
+    snapshots.put("/cv", "<html>same</html>")
+    file = render_root / "served" / "cv" / "index.html"
+    os.utime(file, ns=(0, 0))
+
+    snapshots.put("/cv", "<html>same</html>")
+    assert file.stat().st_mtime_ns == 0
+
+    snapshots.put("/cv", "<html>new</html>")
+    assert file.read_text("utf-8") == "<html>new</html>"
+
+
 def test_a_deploy_during_a_render_drops_its_documents(render_root):
     (render_root / "deploy-lands").touch()
-    snapshots.changed("/cv")
+    snapshots.changed()
 
     _runs(render_root, 1)
     time.sleep(0.5)
@@ -140,10 +183,10 @@ def test_a_deploy_during_a_render_drops_its_documents(render_root):
 
 
 def test_a_post_withdrawn_during_a_render_gets_no_document(render_root, monkeypatch):
-    snapshots.changed("/blog/a-post")
+    snapshots.changed()
     _runs(render_root, 1)
     monkeypatch.setattr(seo, "routes", lambda: [(path, None) for path in PUBLISHED if path != "/blog/a-post"])
-    snapshots.changed("/blog")
+    snapshots.changed()
 
     _runs(render_root, 2)
     time.sleep(0.5)
@@ -154,7 +197,7 @@ def test_a_post_withdrawn_during_a_render_gets_no_document(render_root, monkeypa
 
 def test_chrome_never_sees_the_database_password(render_root, monkeypatch):
     monkeypatch.setenv("DB_PASSWORD", "secret")
-    snapshots.changed("/cv")
+    snapshots.changed()
 
     (run,) = _runs(render_root, 1)
 
@@ -162,34 +205,19 @@ def test_chrome_never_sees_the_database_password(render_root, monkeypatch):
     assert "PATH" in run["env"]
 
 
-def test_everything_is_every_published_route(render_root):
-    snapshots.everything_changed()
-
-    assert _runs(render_root, 1)[0]["routes"] == PUBLISHED
-
-
-def test_a_draft_is_not_rendered(render_root):
-    snapshots.changed("/blog/a-draft")
-    time.sleep(0.5)
-    snapshots.changed("/blog", "/blog/a-draft")
-
-    (run,) = _runs(render_root, 1)
-
-    assert run["routes"] == ["/blog"]
-
-
 def test_one_failing_route_does_not_hold_the_others_back(render_root):
     (render_root / "art-fails").touch()
-    snapshots.changed("/art", "/cv")
+    snapshots.changed()
 
-    runs = _runs(render_root, 3)
+    runs = _runs(render_root, 1 + len(PUBLISHED))
 
-    assert [run["routes"] for run in runs] == [["/art", "/cv"], ["/art"], ["/cv"]]
+    assert [run["routes"] for run in runs] == [PUBLISHED, *([route] for route in PUBLISHED)]
+    _settled(render_root / "served" / "cv" / "index.html", "rendered /cv")
 
 
 def test_stopping_ends_a_run_in_progress(render_root, monkeypatch):
     monkeypatch.setattr(seo, "routes", lambda: [("/slow", None)])
-    snapshots.changed("/slow")
+    snapshots.changed()
     _runs(render_root, 1)
 
     started = time.monotonic()
@@ -201,8 +229,7 @@ def test_stopping_ends_a_run_in_progress(render_root, monkeypatch):
 def test_without_a_web_root_nothing_runs(monkeypatch):
     monkeypatch.setattr(config, "WEB_ROOT", None)
     snapshots.start()
-    snapshots.changed("/cv")
-    snapshots.everything_changed()
+    snapshots.changed()
 
     assert snapshots._worker is None
 
@@ -215,7 +242,7 @@ def test_without_a_renderer_heads_are_written_again(render_root, monkeypatch):
     cv.write_text(seo.write_head(FALLBACK, "/cv", seo.Head("Old", "", None)), "utf-8")
     snapshots.start()
 
-    snapshots.everything_changed()
+    snapshots.changed()
 
     document = _settled(cv, "title /cv")
     assert "Old" not in document
@@ -226,14 +253,12 @@ def test_without_a_renderer_heads_are_written_again(render_root, monkeypatch):
 def followed(monkeypatch):
     """What `follow` asked for, without a worker."""
     seen = []
-    monkeypatch.setattr(snapshots, "changed", lambda *routes: seen.append(routes))
-    monkeypatch.setattr(snapshots, "everything_changed", lambda: seen.append("everything"))
+    monkeypatch.setattr(snapshots, "changed", lambda: seen.append("changed"))
     return seen
 
 
 def test_only_a_write_that_succeeded_is_followed(followed):
-    art = APIRouter(prefix="/art", dependencies=[snapshots.follow("/art")])
-    rail = APIRouter(prefix="/rail", dependencies=[snapshots.follow()])
+    art = APIRouter(prefix="/art", dependencies=[snapshots.follow()])
 
     @art.get("")
     def read():
@@ -248,22 +273,15 @@ def test_only_a_write_that_succeeded_is_followed(followed):
     def refuse():
         raise HTTPException(status_code=404)
 
-    @rail.post("")
-    def rail_write():
-        return {}
-
     app = FastAPI()
     app.include_router(art)
-    app.include_router(rail)
     client = TestClient(app)
 
     client.get("/art")
     assert client.delete("/art").status_code == 404
     assert followed == []
     client.put("/art")
-    assert followed == [("/art",)]
-    client.post("/rail")
-    assert followed == [("/art",), "everything"]
+    assert followed == ["changed"]
 
 
 def test_an_unauthenticated_write_is_not_followed(followed):
@@ -274,8 +292,8 @@ def test_an_unauthenticated_write_is_not_followed(followed):
 
 
 def test_every_content_router_is_followed():
-    """A router added later has to say which pages it shows up on. Posts name their
-    own routes, because those depend on the slug. An upload shows nowhere until a
+    """A router added later has to say that its writes change pages. Posts say
+    it themselves, after withdrawing a document. An upload shows nowhere until a
     row refers to it, a visit is caught by the sweep, and a session shows nowhere."""
     apart = {"posts", "session", "upload", "visits"}
     names = {module.name for module in pkgutil.iter_modules(routers.__path__)}

@@ -9,25 +9,29 @@ Documents come from two places.
 
 - A deploy. CI builds them with no database, so it pushes them beside the renderer
   and `put_build` finishes them here, before the restart.
-- A write. The write names the routes it touched, and one worker thread runs
-  `srl prerender` for them against this process, into a staging directory. Each
-  document is finished and put in place. Without `RENDER_ROOT` there is no Chrome,
-  so the worker writes the heads of the documents in place again and their bodies
-  stay as old as the last deploy.
+- A write. The write says something changed, and one worker thread runs `srl
+  prerender` for every published route against this process, into a staging
+  directory. srl keeps a render record of what each page read, and renders only
+  the routes whose reads answer differently now. Each rendered document is
+  finished and put in place, and the others get their heads written again.
+  Without `RENDER_ROOT` there is no Chrome, so the worker writes only the heads
+  and the bodies stay as old as the last deploy.
 
 A document exists only for a route that is published now. `withdraw` removes the
 others as soon as a post's write commits, because nginx would keep serving a post
 its owner took down.
 
-The poller asks for every route once per sweep. That covers what no write
-announces: GitHub and registry counts, view counts, and "3 days ago". The first
-sweep runs at startup, so an edit made while a deploy was building is caught up
-there.
+The poller says something changed once per sweep. That covers what no write
+announces: GitHub and registry counts, view counts, and "3 days ago". A page
+that reads the clock renders on every sweep. The first sweep runs at startup,
+so an edit made while a deploy was building is caught up there.
 """
 
+import json
 import logging
 import os
 import re
+import shutil
 import subprocess
 import tempfile
 import threading
@@ -60,6 +64,10 @@ SEGMENT = re.compile(r"[a-z0-9][a-z0-9._-]*")
 # The build's fallback document, at the root of its public tree. srl renders only
 # into a directory that holds the same bytes.
 FALLBACK = "index.html"
+
+# srl's render record, under RENDER_ROOT. It names the build it describes, so a
+# deploy makes every route render once.
+RECORD = "render-record.json"
 
 
 def _file(root: Path, route: str) -> Path | None:
@@ -102,10 +110,13 @@ def document(path: str) -> Path | None:
 
 def put(route: str, html: str) -> None:
     """Write `route`'s document into the served tree. nginx reads the old file or
-    the new one, never a part of either."""
+    the new one, never a part of either. A document that already holds `html` is
+    left alone, so its ETag stays."""
     file = _file(config.WEB_ROOT, route)
     if file is None:
         raise ValueError(f"{route} has no document")
+    if file.is_file() and file.read_bytes() == html.encode("utf-8"):
+        return
     if not file.parent.is_dir():
         file.parent.mkdir(parents=True)
         file.parent.chmod(0o755)
@@ -176,13 +187,12 @@ def put_build(source: Path) -> list[str]:
 
 
 class Worker:
-    """One thread and the routes waiting for it. One at a time, because each run
-    starts a Chrome, and two runs would write the same files."""
+    """One thread and whether something changed. One run at a time, because a run
+    may start a Chrome, and two runs would write the same files."""
 
     def __init__(self):
         self._changed = threading.Condition()
-        self._routes: set[str] = set()
-        self._everything = False
+        self._pending = False
         self._stopping = threading.Event()
         self._running: subprocess.Popen | None = None
         self._thread = threading.Thread(target=self._loop, name="snapshots", daemon=True)
@@ -200,39 +210,36 @@ class Worker:
                 self._running.terminate()
         self._thread.join(timeout=10)
 
-    def add(self, routes: tuple[str, ...], everything: bool = False) -> None:
+    def add(self) -> None:
         with self._changed:
-            self._routes.update(routes)
-            self._everything = self._everything or everything
+            self._pending = True
             self._changed.notify()
 
     def _loop(self) -> None:
         while True:
             with self._changed:
-                self._changed.wait_for(lambda: self._routes or self._everything or self._stopping.is_set())
+                self._changed.wait_for(lambda: self._pending or self._stopping.is_set())
             if self._stopping.wait(SETTLE_SECONDS):
                 return
             with self._changed:
-                routes, everything = self._routes, self._everything
-                self._routes, self._everything = set(), False
+                self._pending = False
             try:
-                self._refresh(routes, everything)
+                self._refresh()
             except Exception:
-                log.exception("could not refresh %s", "every snapshot" if everything else sorted(routes))
+                log.exception("could not refresh the snapshots")
 
-    def _refresh(self, routes: set[str], everything: bool) -> None:
+    def _refresh(self) -> None:
         # A draft, a deleted post and an old slug are not in this list, so they
         # get no document.
-        published = [path for path, _ in seo.routes()]
-        wanted = published if everything else [path for path in published if path in routes]
-        if wanted and config.RENDER_ROOT is None:
-            self._write_heads(wanted)
-        elif wanted and not self._render(wanted) and len(wanted) > 1:
+        routes = [path for path, _ in seo.routes()]
+        if routes and config.RENDER_ROOT is None:
+            self._write_heads(routes)
+        elif routes and not self._render(routes) and len(routes) > 1:
             # srl writes nothing when one route fails. Alone, the others still get theirs.
-            for path in wanted:
+            for route in routes:
                 if self._stopping.is_set():
                     break
-                self._render([path])
+                self._render([route])
         # This also removes a post withdrawn while Chrome rendered it.
         withdraw()
 
@@ -241,55 +248,71 @@ class Worker:
             file = document(route)
             if file is not None:
                 put(route, seo.finish(file.read_text("utf-8"), route))
-        log.info("heads rewritten: %s", " ".join(routes))
 
     def _render(self, routes: list[str]) -> bool:
         fallback = (config.RENDER_ROOT / "dist" / "web" / "public" / FALLBACK).read_bytes()
         with tempfile.TemporaryDirectory(prefix="santella-render-") as name:
             staging = Path(name)
             (staging / FALLBACK).write_bytes(fallback)
-            if not self._run(routes, staging):
+            # srl leaves a route alone only while its document is in place, so
+            # staging holds what nginx serves.
+            for route in routes:
+                served = _file(config.WEB_ROOT, route)
+                if served is not None and served.is_file():
+                    copy = _file(staging, route)
+                    copy.parent.mkdir(parents=True, exist_ok=True)
+                    shutil.copyfile(served, copy)
+            outcome = self._run(routes, staging)
+            if outcome is None:
                 return False
             # A deploy can land while Chrome renders, and a document names the
             # files of its own build.
             if (config.WEB_ROOT / FALLBACK).read_bytes() != fallback:
                 log.warning("a deploy landed while %s rendered, so they were dropped", " ".join(routes))
                 return True
-            for route in routes:
+            rendered = {entry["route"]: entry["reason"] for entry in outcome if entry["rendered"]}
+            for route in rendered:
                 put(route, seo.finish(_file(staging, route).read_text("utf-8"), route))
-        log.info("snapshots refreshed: %s", " ".join(routes))
+        # A head shows what the database says, which no page has to read.
+        self._write_heads([route for route in routes if route not in rendered])
+        if rendered:
+            log.info(
+                "snapshots refreshed: %s",
+                ", ".join(f"{route} ({reason})" for route, reason in rendered.items()),
+            )
         return True
 
-    def _run(self, routes: list[str], out: Path) -> bool:
+    def _run(self, routes: list[str], out: Path) -> list[dict] | None:
+        """srl's account of each route, or None when the run failed."""
         with self._changed:
             if self._stopping.is_set():
-                return False
+                return None
             run = self._running = subprocess.Popen(
                 command(routes, out),
                 cwd=config.RENDER_ROOT,
                 env={name: os.environ[name] for name in ENVIRONMENT if name in os.environ},
                 stdin=subprocess.DEVNULL,
                 stdout=subprocess.PIPE,
-                stderr=subprocess.STDOUT,
+                stderr=subprocess.PIPE,
                 text=True,
             )
         try:
-            output, _ = run.communicate(timeout=START_SECONDS + ROUTE_SECONDS * len(routes))
+            output, errors = run.communicate(timeout=START_SECONDS + ROUTE_SECONDS * len(routes))
         except subprocess.TimeoutExpired:
             run.terminate()
             try:
-                output, _ = run.communicate(timeout=10)
+                output, errors = run.communicate(timeout=10)
             except subprocess.TimeoutExpired:
                 run.kill()
-                output, _ = run.communicate()
+                output, errors = run.communicate()
         finally:
             with self._changed:
                 self._running = None
         if run.returncode != 0:
             if not self._stopping.is_set():
-                log.error("srl prerender %s failed: %s", " ".join(routes), output.strip())
-            return False
-        return True
+                log.error("srl prerender %s failed: %s", " ".join(routes), (errors or output).strip())
+            return None
+        return json.loads(output.strip().splitlines()[-1])
 
 
 _worker: Worker | None = None
@@ -304,6 +327,8 @@ def command(routes: list[str], out: Path) -> list[str]:
         "--out", str(out),
         *(part for route in routes for part in ("--route", route)),
         *(part for prefix in FORWARDED for part in ("--proxy", f"{prefix}={config.API_ORIGIN}")),
+        "--record", str(root / RECORD),
+        "--json",
     ]
 
 
@@ -324,30 +349,20 @@ def stop() -> None:
         _worker = None
 
 
-def changed(*routes: str) -> None:
-    """These routes show something a committed write changed."""
+def changed() -> None:
+    """Something a page may show has changed. srl finds the pages."""
     if _worker is not None:
-        _worker.add(routes)
+        _worker.add()
 
 
-def everything_changed() -> None:
-    """Every route does. The rail is on all of them."""
-    if _worker is not None:
-        _worker.add((), everything=True)
-
-
-def follow(*routes: str):
-    """A router dependency. A write under the router that succeeds refreshes
-    `routes`, or every route when none is named. It runs after the endpoint
-    returned, so the write is committed. An endpoint that raised skips it."""
+def follow():
+    """A router dependency. A write under the router that succeeds calls
+    `changed`. It runs after the endpoint returned, so the write is committed. An
+    endpoint that raised skips it."""
 
     def after_write(request: Request):
         yield
-        if request.method in ("GET", "HEAD"):
-            return
-        if routes:
-            changed(*routes)
-        else:
-            everything_changed()
+        if request.method not in ("GET", "HEAD"):
+            changed()
 
     return Depends(after_write)
