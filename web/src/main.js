@@ -70,12 +70,7 @@ await startApplication({
   root: { load: () => import('./app-root.js').then((m) => m.AppRoot) },
 });
 
-/* After the first view is on screen rather than in front of it: the worker the
-   build generates pays off on the second load, and installing it costs a request
-   of its own. It precaches the entry closure and nothing beyond it, so a route
-   chunk is still fetched the first time it is needed.
-
-   Unconditional because the call already answers for the cases where there is no
-   worker to install. A dev origin serves no /sw.js, and it returns null there
-   instead of failing a boot that has otherwise succeeded. */
+/* srl registers the worker once the first navigation has settled and the page has
+   loaded, so its install never competes with the first view. A dev origin serves
+   no /sw.js, and the call resolves null there. */
 void registerServiceWorker();
