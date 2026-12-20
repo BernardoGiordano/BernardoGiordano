@@ -119,6 +119,19 @@ def test_a_prerendered_route_gets_its_own_document(web_root, described):
     assert "<app-root></app-root>" in art
 
 
+def test_the_front_door_gets_the_document_it_redirects_to(web_root, described):
+    _prerender(web_root, "/projects", "<p>the rows</p>")
+
+    front = seo.shell(web_root, "/")
+
+    assert "<p>the rows</p>" in front
+    assert "<title>title /</title>" in front
+
+
+def test_the_front_door_gets_the_fallback_without_one(web_root, described):
+    assert "<app-root></app-root>" in seo.shell(web_root, "/")
+
+
 def test_a_nested_route_gets_its_own_document(web_root, described):
     _prerender(web_root, "/blog/a-post", "<h1>A post</h1>")
 

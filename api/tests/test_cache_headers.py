@@ -38,6 +38,8 @@ def test_only_reads_vary_by_cookie():
     signed-out copy. A write is `no-store` and has nothing to vary."""
     assert cache_control("/api/posts", "GET")[1] is True
     assert cache_control("/api/posts", "POST")[1] is False
+    assert cache_control("/auth/session", "GET")[1] is True
+    assert cache_control("/auth/login", "POST")[1] is False
 
 
 def test_read_is_cacheable_and_varies(client):
@@ -50,3 +52,4 @@ def test_read_is_cacheable_and_varies(client):
 def test_session_is_never_stored(client):
     response = client.get("/auth/session")
     assert response.headers["cache-control"] == NO_STORE
+    assert response.headers["vary"] == "Cookie"

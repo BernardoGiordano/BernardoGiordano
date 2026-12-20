@@ -171,9 +171,8 @@
    browser fetches it when a codepoint needs it; Italian and English are both
    inside `latin`, so on this site it stays unfetched.
 
-   `swap` because the stack below ends in the platform sans: text is readable
-   from first paint and reflows into Inter when it lands, which is what the
-   Google request asked for too. Refresh both files with `npm run vendor`. */
+   `swap` because text is readable from first paint, in 'Inter fallback' below,
+   and changes face when Inter lands. Refresh both files with `npm run vendor`. */
 
 @font-face {
   font-family: 'Inter';
@@ -196,8 +195,24 @@
     U+2C60-2C7F, U+A720-A7FF;
 }
 
+/* A face every platform already has, drawn at Inter's size until Inter lands.
+   Nothing moves when the face changes, so the first paint is also the largest.
+
+   `size-adjust` is the width of this site's text in Inter over its width in
+   Arial, 1.065, measured in Chrome. Roboto is Android's, and is within 1% of it.
+   The ascent and descent are Inter's 0.96875 and 0.2412 divided by that. */
+
+@font-face {
+  font-family: 'Inter fallback';
+  src: local('Arial'), local('Liberation Sans'), local('Roboto');
+  size-adjust: 106.5%;
+  ascent-override: 90.96%;
+  descent-override: 22.65%;
+  line-gap-override: 0%;
+}
+
 :root {
-  --site-font-display: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --site-font-display: 'Inter', 'Inter fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --site-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
   --site-radius: 8px;
   --site-radius-sm: 4px;
@@ -219,7 +234,7 @@
 }
 
 body {
-  font-family: 'Inter', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  font-family: 'Inter', 'Inter fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 }
 
 /* ── The page itself ──────────────────────────────────────────────────────
@@ -631,8 +646,17 @@ md-body {
 
 /* The measure is on the children rather than on the container, because the one
    thing on this page allowed to be wider than the words is a photograph: a
-   figure and a gallery take the whole column, everything else takes 64ch. */
+   figure and a gallery take the whole column, everything else takes 64ch.
+
+   40.375em is 64ch in Inter, whose zero is 0.63em wide. `ch` would follow the
+   fallback face's narrower zero, and the column would grow when Inter lands. The
+   templates state their measures in `em` for the same reason. The mono stack never
+   changes face, so a code block keeps `ch`. */
 .prose-site > * {
+  max-width: 40.375em;
+}
+
+.prose-site > pre {
   max-width: 64ch;
 }
 

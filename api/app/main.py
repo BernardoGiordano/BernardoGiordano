@@ -94,6 +94,10 @@ async def security_headers(request: Request, call_next):
 # same URL answers differently for the signed-in owner — GET /api/posts includes
 # drafts and GET /api/visits is owner-only — so signing in or out must miss the
 # cache rather than reuse the other answer.
+#
+# `Vary: Cookie` also lets srl's documents start a read early. A prerendered page
+# preloads the reads whose answer depends on the cookie alone, GET /auth/session among
+# them, and this header is how the build learns that. ADR-0153 in srl.
 API_READ = "private, max-age=60"
 NO_STORE = "no-store"
 FEED = "public, max-age=3600"
@@ -105,7 +109,7 @@ IMMUTABLE = "public, max-age=31536000, immutable"
 def cache_control(path: str, method: str) -> tuple[str, bool]:
     """The header for one response, and whether it varies by cookie."""
     if path.startswith("/auth/"):
-        return NO_STORE, False
+        return NO_STORE, method in ("GET", "HEAD")
     if path.startswith("/api/"):
         if method in ("GET", "HEAD"):
             return API_READ, True

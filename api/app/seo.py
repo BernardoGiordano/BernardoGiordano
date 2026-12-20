@@ -19,6 +19,10 @@ from . import config, db, media
 TITLE = re.compile(r"<title>.*?</title>", re.S)
 DESCRIPTION = re.compile(r'<meta name="description" content=".*?"\s*/?>', re.S)
 
+# Where the router sends `/`. The front door is answered with this route's
+# document and title, so it paints as early as the page it becomes.
+FRONT_ROUTE = "/projects"
+
 
 class Head(NamedTuple):
     title: str
@@ -91,7 +95,7 @@ def describe(path: str) -> Head:
             "/art": "Art",
             "/cv": "CV",
             "/blog": "Blog",
-        }.get(path.rstrip("/") or "/projects")
+        }.get(path.rstrip("/") or FRONT_ROUTE)
 
         if section is not None:
             return Head(f"{section} — {site_title}", site_description, avatar)
@@ -155,10 +159,10 @@ def _stamp(document: Path) -> tuple[int, int]:
 def _document(web_root: Path, path: str) -> tuple[Path, tuple[int, int]]:
     """The document that answers one URL, and its stamp. srl writes a prerendered
     route where a static host's directory index finds it, so `/projects` is
-    `projects/index.html`. Every other URL gets the fallback, `index.html`. A
-    segment that breaks srl's rule has no document, which also keeps `..` and
-    `/assets/` out."""
-    segments = path.split("/")
+    `projects/index.html`. `/` gets the document of the route it redirects to.
+    Every other URL gets the fallback, `index.html`. A segment that breaks srl's
+    rule has no document, which also keeps `..` and `/assets/` out."""
+    segments = (FRONT_ROUTE if path == "/" else path).split("/")
     if (
         len(segments) > 1
         and segments[0] == ""
