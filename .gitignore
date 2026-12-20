@@ -14,3 +14,8 @@ __pycache__/
 .DS_Store
 .idea/
 .pytest_cache/
+
+DEVELOPING.md
+.claude
+.env.local.example
+supervisor.conf.example
