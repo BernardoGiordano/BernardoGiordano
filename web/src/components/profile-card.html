@@ -1,4 +1,10 @@
-<profile-form *if="editing" class="edit-open" (saved)="close()" (cancelled)="close()"></profile-form>
+<edit-outlet
+  *if="editing"
+  class="edit-open"
+  [.view]="{ editor: 'ProfileForm' }"
+  (saved)="close()"
+  (cancelled)="close()"
+></edit-outlet>
 
 <div *else class="{{ canEdit ? 'edit-target' : '' }}">
   <!-- Phone and tablet: the rail is a masthead, so the picture sits beside the

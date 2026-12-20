@@ -3,8 +3,7 @@ import { SignalElement, defineComponent, signal, inject, t } from '@srljs/core';
 import { CONTENT } from '../services/content-service.js';
 import { PROJECTS } from '../services/projects-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
-import { ProjectEditor } from '../components/project-editor.js';
-import { RowTools } from '../components/row-tools.js';
+import { EditOutlet } from '../components/edit-outlet.js';
 import { compactNumber, relativeTime } from '../format.js';
 import { failureKey, moved } from '../forms.js';
 
@@ -338,5 +337,5 @@ await defineComponent({
   tag: 'projects-page',
   element: ProjectsPage,
   module: import.meta.url,
-  uses: [ProjectEditor, RowTools],
+  uses: [EditOutlet],
 });

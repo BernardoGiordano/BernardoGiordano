@@ -6,12 +6,13 @@
     <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>
   </div>
 
-  <project-editor
+  <edit-outlet
     *if="isCreating"
     class="edit-open mb-8"
+    [.view]="{ editor: 'ProjectEditor' }"
     (saved)="close()"
     (cancelled)="close()"
-  ></project-editor>
+  ></edit-outlet>
 
   <!-- No cards, no borders, no grid. A title at 25px and one muted line of
        facts under the description: the type is the whole layout, and the fading
@@ -24,13 +25,13 @@
        reflow when the handles appear. -->
   <ul class="rule-list flex flex-col">
     <li *for="project of rows; key: project.id" class="{{ canEdit ? 'py-4' : 'card-link row py-7' }}">
-      <project-editor
+      <edit-outlet
         *if="isEditing(project)"
         class="edit-open"
-        [.record]="project"
+        [.view]="{ editor: 'ProjectEditor', record: project }"
         (saved)="close()"
         (cancelled)="close()"
-      ></project-editor>
+      ></edit-outlet>
 
       <div *else class="{{ canEdit ? 'edit-target' : '' }}">
         <div class="min-w-0">
@@ -87,15 +88,13 @@
                 </svg>
               </button>
 
-              <row-tools
-                [.can-up]="canMoveUp(project)"
-                [.can-down]="canMoveDown(project)"
-                [.busy]="isBusy(project)"
+              <edit-outlet
+                [.view]="{ editor: 'RowTools', canUp: canMoveUp(project), canDown: canMoveDown(project), busy: isBusy(project) }"
                 (edit)="open(project)"
                 (move-up)="move(project, -1)"
                 (move-down)="move(project, 1)"
                 (remove)="discard(project)"
-              ></row-tools>
+              ></edit-outlet>
             </div>
           </div>
 

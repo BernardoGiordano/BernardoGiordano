@@ -9,7 +9,8 @@ import { failureKey } from '../forms.js';
  * What the five editors on this site do identically: refuse a submit that has an
  * invalid field and put the caret in it, switch the form off while the request is
  * in flight, turn a failure into one sentence, and answer the page with `saved`
- * or `cancelled`.
+ * or `cancelled`. Both events bubble, because a page listens on the `<edit-outlet>`
+ * around the editor.
  *
  * A base class rather than a component: it has no template and no tag, and every
  * editor's markup is its own.
@@ -23,7 +24,7 @@ export class EditorElement extends SignalElement {
   }
 
   cancel() {
-    this.dispatchEvent(new CustomEvent('cancelled'));
+    this.dispatchEvent(new CustomEvent('cancelled', { bubbles: true }));
   }
 
   /**
@@ -62,7 +63,7 @@ export class EditorElement extends SignalElement {
         form.reset(form.values);
         // The record travels with the event: a page that has to navigate to what
         // was just created cannot read the new slug from anywhere else.
-        this.dispatchEvent(new CustomEvent('saved', { detail: saved }));
+        this.dispatchEvent(new CustomEvent('saved', { detail: saved, bubbles: true }));
       })
       .catch((cause) => {
         this.errorKey.value = failureKey(cause);

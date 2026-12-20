@@ -94,9 +94,13 @@ export class RowTools extends SignalElement {
     return t('site.confirmDelete');
   }
 
-  /** @param {string} name */
+  /**
+   * Bubbling, because a page listens on the `<edit-outlet>` around the tools.
+   *
+   * @param {string} name
+   */
   #dispatch(name) {
-    this.dispatchEvent(new CustomEvent(name, { bubbles: false }));
+    this.dispatchEvent(new CustomEvent(name, { bubbles: true }));
   }
 }
 

@@ -6,25 +6,26 @@
     <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>
   </div>
 
-  <cv-section-editor
+  <edit-outlet
     *if="isAddingSection"
     class="edit-open mb-8"
+    [.view]="{ editor: 'CvSectionEditor' }"
     (saved)="close()"
     (cancelled)="close()"
-  ></cv-section-editor>
+  ></edit-outlet>
 
   <!-- Years in the margin and nothing in a box: the period is a column of its
        own, right-aligned against the entry it belongs to, so the dates line up
        down the page and the titles start at one edge. -->
   <div class="rule-list flex flex-col">
     <div *for="section of sections; key: section.id" class="pt-8 pb-8 first:pt-0 last:pb-0">
-      <cv-section-editor
+      <edit-outlet
         *if="isEditingSection(section)"
         class="edit-open"
-        [.record]="section"
+        [.view]="{ editor: 'CvSectionEditor', record: section }"
         (saved)="close()"
         (cancelled)="close()"
-      ></cv-section-editor>
+      ></edit-outlet>
 
       <!-- A section heading is editable too, so in edit mode it gets the same
            dashed box as the entries under it. It used to carry the tools with no
@@ -33,17 +34,15 @@
       <div *else class="flex items-center justify-between gap-3 {{ canEdit ? 'edit-target' : '' }}">
         <h2 class="section-label">{{ section.title }}</h2>
 
-        <row-tools
+        <edit-outlet
           *if="canEdit"
           class="edit-tools"
-          [.can-up]="canMoveUp(section)"
-          [.can-down]="canMoveDown(section)"
-          [.busy]="isBusy(section)"
+          [.view]="{ editor: 'RowTools', canUp: canMoveUp(section), canDown: canMoveDown(section), busy: isBusy(section) }"
           (edit)="editSection(section)"
           (move-up)="moveSection(section, -1)"
           (move-down)="moveSection(section, 1)"
           (remove)="removeSection(section)"
-        ></row-tools>
+        ></edit-outlet>
       </div>
 
       <!-- The gap closes by most of the box's inset in edit mode, so two entries
@@ -51,14 +50,13 @@
            dashed outlines from touching. -->
       <ul class="mt-6 flex flex-col {{ canEdit ? 'gap-2' : 'gap-7' }}">
         <li *for="item of section.items; key: item.id">
-          <cv-item-editor
+          <edit-outlet
             *if="isEditingItem(item)"
             class="edit-open"
-            [.record]="item"
-            [.section]="section.id"
+            [.view]="{ editor: 'CvItemEditor', record: item, section: section.id }"
             (saved)="close()"
             (cancelled)="close()"
-          ></cv-item-editor>
+          ></edit-outlet>
 
           <div *else class="flex flex-col gap-2 sm:flex-row sm:gap-7 {{ canEdit ? 'edit-target' : '' }}">
             <!-- The margin column carries the period, and for an entry that has
@@ -81,17 +79,15 @@
                      a lone child of a `justify-between` row sits at its start —
                      which put the tools in the middle of the page on every
                      skills entry. -->
-                <row-tools
+                <edit-outlet
                   *if="canEdit"
                   class="edit-tools ms-auto"
-                  [.can-up]="canItemUp(section, item)"
-                  [.can-down]="canItemDown(section, item)"
-                  [.busy]="isItemBusy(item)"
+                  [.view]="{ editor: 'RowTools', canUp: canItemUp(section, item), canDown: canItemDown(section, item), busy: isItemBusy(item) }"
                   (edit)="editItem(section, item)"
                   (move-up)="moveItem(section, item, -1)"
                   (move-down)="moveItem(section, item, 1)"
                   (remove)="removeItem(section, item)"
-                ></row-tools>
+                ></edit-outlet>
               </div>
 
               <p *if="item.subtitle" class="mt-1 text-[13px] text-ink/50">{{ item.subtitle }}</p>
@@ -104,13 +100,13 @@
         </li>
       </ul>
 
-      <cv-item-editor
+      <edit-outlet
         *if="isAddingItem(section)"
         class="edit-open mt-5"
-        [.section]="section.id"
+        [.view]="{ editor: 'CvItemEditor', section: section.id }"
         (saved)="close()"
         (cancelled)="close()"
-      ></cv-item-editor>
+      ></edit-outlet>
 
       <button
         *if="canEdit && !isAddingItem(section)"

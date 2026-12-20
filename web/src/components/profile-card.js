@@ -2,7 +2,7 @@ import { SignalElement, defineComponent, signal, inject } from '@srljs/core';
 
 import { CONTENT } from '../services/content-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
-import { ProfileForm } from './profile-form.js';
+import { EditOutlet } from './edit-outlet.js';
 
 export class ProfileCard extends SignalElement {
   editing = signal(false);
@@ -38,5 +38,5 @@ await defineComponent({
   tag: 'profile-card',
   element: ProfileCard,
   module: import.meta.url,
-  uses: [ProfileForm],
+  uses: [EditOutlet],
 });

@@ -18,7 +18,7 @@ import {
 import { compactNumber, socialHandle } from '../format.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
 import { VISITS } from '../services/visits-service.js';
-import { LinksEditor } from '../components/links-editor.js';
+import { EditOutlet } from '../components/edit-outlet.js';
 import { ProfileCard } from '../components/profile-card.js';
 
 /** @import { ThemePreference } from '@core/appearance/types.js' */
@@ -189,6 +189,15 @@ export class ShellLayout extends SignalElement {
     return inject(EDIT_MODE).isOn;
   }
 
+  /** True from the first press of the edit switch until the editors are here. */
+  get isEditLoading() {
+    return inject(EDIT_MODE).isLoading;
+  }
+
+  get editFailed() {
+    return inject(EDIT_MODE).failed;
+  }
+
   get themeName() {
     return theme.value;
   }
@@ -218,7 +227,7 @@ export class ShellLayout extends SignalElement {
   }
 
   toggleEditing() {
-    inject(EDIT_MODE).toggle();
+    void inject(EDIT_MODE).toggle();
   }
 
   copyEmail() {
@@ -255,5 +264,5 @@ await defineComponent({
   tag: 'shell-layout',
   element: ShellLayout,
   module: import.meta.url,
-  uses: [LinksEditor, ProfileCard, RouteOutlet],
+  uses: [EditOutlet, ProfileCard, RouteOutlet],
 });

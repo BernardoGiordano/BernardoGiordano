@@ -11,13 +11,13 @@
 
   <p *if="missing" class="py-6 text-[13px] text-muted">{{ t('blog.notFound') }}</p>
 
-  <post-editor
+  <edit-outlet
     *if="editing"
     class="edit-open mt-5"
-    [.record]="post"
+    [.view]="{ editor: 'PostEditor', record: post }"
     (saved)="saved($event)"
     (cancelled)="close()"
-  ></post-editor>
+  ></edit-outlet>
 
   <!-- One measure for the words and the whole column for the pictures: 64ch is
        the line length the body is set for, and an image is the only thing on the
@@ -40,14 +40,13 @@
         </p>
       </div>
 
-      <row-tools
+      <edit-outlet
         *if="canEdit"
         class="edit-tools mt-1"
-        [.can-move]="false"
-        [.busy]="busy"
+        [.view]="{ editor: 'RowTools', canMove: false, busy: busy }"
         (edit)="open()"
         (remove)="discard()"
-      ></row-tools>
+      ></edit-outlet>
     </div>
 
     <p *if="errorMessage" class="edit-error mt-4" role="alert">{{ errorMessage }}</p>

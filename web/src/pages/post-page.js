@@ -12,8 +12,7 @@ import {
 import { BLOG } from '../services/blog-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
 import { VISITS } from '../services/visits-service.js';
-import { PostEditor } from '../components/post-editor.js';
-import { RowTools } from '../components/row-tools.js';
+import { EditOutlet } from '../components/edit-outlet.js';
 import { failureKey } from '../forms.js';
 import { tagPath } from '../routes.js';
 // Imported for the side effect, and absent from `uses` below: md-body owns its
@@ -22,6 +21,7 @@ import { tagPath } from '../routes.js';
 // template checker reads for an element that is not one.
 import '../components/md-body.js';
 
+/** @import { PostEditor } from '../components/post-editor.js' */
 /** @import { Post } from '../services/types.js' */
 
 export class PostPage extends SignalElement {
@@ -122,8 +122,8 @@ export class PostPage extends SignalElement {
 
   /** The route's `canDeactivate` asks this before it lets the editor go. */
   mayLeave() {
-    const editor = this.querySelector('post-editor');
-    if (!(editor instanceof PostEditor) || !editor.isDirty) return true;
+    const editor = /** @type {PostEditor | null} */ (this.querySelector('post-editor'));
+    if (editor === null || !editor.isDirty) return true;
     return confirm(t('editor.unsaved'));
   }
 }
@@ -132,5 +132,5 @@ await defineComponent({
   tag: 'post-page',
   element: PostPage,
   module: import.meta.url,
-  uses: [PostEditor, RowTools],
+  uses: [EditOutlet],
 });

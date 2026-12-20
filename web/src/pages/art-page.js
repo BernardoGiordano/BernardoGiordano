@@ -10,8 +10,7 @@ import {
 
 import { ART } from '../services/art-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
-import { ArtEditor } from '../components/art-editor.js';
-import { RowTools } from '../components/row-tools.js';
+import { EditOutlet } from '../components/edit-outlet.js';
 import { monthAndYear } from '../format.js';
 import { failureKey } from '../forms.js';
 
@@ -229,5 +228,5 @@ await defineComponent({
   tag: 'art-page',
   element: ArtPage,
   module: import.meta.url,
-  uses: [ArtEditor, RowTools],
+  uses: [EditOutlet],
 });

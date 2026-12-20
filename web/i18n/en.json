@@ -25,6 +25,7 @@
     "loading": "Loading",
     "failed": "Could not load this. Try again.",
     "navigationFailed": "That page could not load. Try again.",
+    "editFailed": "The editors could not load. Reload the page and try again.",
     "startFailed": "This site could not load.",
     "retry": "Retry",
     "close": "Close",

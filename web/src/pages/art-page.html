@@ -6,14 +6,26 @@
     <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>
   </div>
 
-  <art-editor *if="isCreating" class="edit-open mb-8" (saved)="close()" (cancelled)="close()"></art-editor>
+  <edit-outlet
+    *if="isCreating"
+    class="edit-open mb-8"
+    [.view]="{ editor: 'ArtEditor' }"
+    (saved)="close()"
+    (cancelled)="close()"
+  ></edit-outlet>
 
   <!-- One long scroll, a block per release: the cover and what you can do with
        it on the left, everything the record says on the right. A book takes the
        same block with a portrait cover and a blurb where the player goes. -->
   <ul class="rule-list flex flex-col">
     <li *for="work of rows; key: work.id" class="{{ canEdit ? 'py-7 first:pt-0' : 'py-10 first:pt-0' }}">
-      <art-editor *if="isEditing(work)" class="edit-open" [.record]="work" (saved)="close()" (cancelled)="close()"></art-editor>
+      <edit-outlet
+        *if="isEditing(work)"
+        class="edit-open"
+        [.view]="{ editor: 'ArtEditor', record: work }"
+        (saved)="close()"
+        (cancelled)="close()"
+      ></edit-outlet>
 
       <div *else class="flex flex-col gap-6 sm:flex-row sm:gap-7 {{ canEdit ? 'edit-target' : '' }}">
         <!-- The cover column exists when there is a cover. A record with none
@@ -63,14 +75,13 @@
               <p *if="creditLine(work)" class="mt-1 text-[14px] text-ink/55">{{ creditLine(work) }}</p>
             </div>
 
-            <row-tools
+            <edit-outlet
               *if="canEdit"
               class="edit-tools"
-              [.can-move]="false"
-              [.busy]="isBusy(work)"
+              [.view]="{ editor: 'RowTools', canMove: false, busy: isBusy(work) }"
               (edit)="open(work)"
               (remove)="discard(work)"
-            ></row-tools>
+            ></edit-outlet>
           </div>
 
           <div *if="work.formats.length" class="mt-4 flex flex-wrap gap-1.5">

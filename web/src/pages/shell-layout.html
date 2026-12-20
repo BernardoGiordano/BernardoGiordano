@@ -19,7 +19,7 @@
 
       <div *if="isEditing" class="mt-5">
         <hr class="rule-tight mb-4" />
-        <links-editor></links-editor>
+        <edit-outlet [.view]="{ editor: 'LinksEditor' }"></edit-outlet>
       </div>
 
       <nav *else class="mt-5" [aria-label]="t('site.name')">
@@ -156,6 +156,7 @@
             <button
               type="button"
               (click)="toggleEditing()"
+              [?disabled]="isEditLoading"
               class="btn {{ isEditing ? 'btn-primary' : 'btn-quiet' }} px-2 py-1"
               [aria-pressed]="isEditing ? 'true' : 'false'"
               [title]="isEditing ? t('site.editOff') : t('site.edit')"
@@ -184,6 +185,7 @@
       <!-- A page's data arrives inside its navigation, so a failed read leaves the
            previous page on screen. This line says why the click did nothing. -->
       <p *if="navigationFailed" class="pt-8 text-[13px] text-muted" role="alert">{{ t('site.navigationFailed') }}</p>
+      <p *if="editFailed" class="pt-8 text-[13px] text-muted" role="alert">{{ t('site.editFailed') }}</p>
 
       <x-route-outlet class="block pt-10"></x-route-outlet>
     </div>

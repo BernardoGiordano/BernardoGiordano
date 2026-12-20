@@ -2,9 +2,7 @@ import { SignalElement, defineComponent, signal, inject, t } from '@srljs/core';
 
 import { CV } from '../services/cv-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
-import { CvItemEditor } from '../components/cv-item-editor.js';
-import { CvSectionEditor } from '../components/cv-section-editor.js';
-import { RowTools } from '../components/row-tools.js';
+import { EditOutlet } from '../components/edit-outlet.js';
 import { failureKey, moved } from '../forms.js';
 
 /** @import { ReadonlySignal } from '@preact/signals-core' */
@@ -201,5 +199,5 @@ await defineComponent({
   tag: 'cv-page',
   element: CvPage,
   module: import.meta.url,
-  uses: [CvItemEditor, CvSectionEditor, RowTools],
+  uses: [EditOutlet],
 });
