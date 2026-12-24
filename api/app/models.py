@@ -22,10 +22,11 @@ def _iso(value):
     return str(value)
 
 
-def profile_json(row, srcset: str = "") -> dict:
-    """`srcset` is passed in rather than looked up here: these functions take a
-    row and return a shape, and a serialiser that reached for a connection would
-    make every caller's query count depend on what it decided to print."""
+def profile_json(row, srcset: str = "", share: str = "") -> dict:
+    """`srcset` and `share` are passed in rather than looked up here: these
+    functions take a row and return a shape, and a serialiser that reached for a
+    connection or the disk would make every caller's cost depend on what it
+    decided to print."""
     return {
         "name": row["name"],
         "headline": row["headline"],
@@ -37,6 +38,7 @@ def profile_json(row, srcset: str = "") -> dict:
         "email": row["email"],
         "avatarUrl": row["avatar_url"],
         "avatarSrcset": srcset,
+        "avatarShareUrl": share,
     }
 
 
@@ -157,7 +159,7 @@ def cv_section_json(row, items) -> dict:
     }
 
 
-def post_json(row, tags, include_body: bool, srcset: str = "") -> dict:
+def post_json(row, tags, include_body: bool, srcset: str = "", share: str = "") -> dict:
     body = {
         "id": row["id"],
         "slug": row["slug"],
@@ -177,6 +179,7 @@ def post_json(row, tags, include_body: bool, srcset: str = "") -> dict:
     }
     if include_body:
         body["body"] = row["body"]
+        body["coverShareUrl"] = share
     return body
 
 

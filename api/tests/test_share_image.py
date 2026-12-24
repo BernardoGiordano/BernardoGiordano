@@ -1,25 +1,20 @@
-"""The social card names an image a scraper can fetch and decode.
+"""The social card names an image a scraper can decode.
 
-Open Graph wants an absolute URL, and some link-preview scrapers cannot read
-WebP, which is the only format `media.store` writes. So the head names a JPEG
-twin of the same variant on the site's own origin, written beside the WebP the
-first time a page needs it.
+Some link-preview scrapers cannot read WebP, which is the only format
+`media.store` writes. So the API hands the page a JPEG twin of the same variant,
+written beside the WebP the first time a page needs it, and web/src/head.js
+makes it absolute on the site's origin.
 
-The head is given directly, because what `describe` reads is not the subject
-here. The media tree is a temporary directory.
+The media tree is a temporary directory.
 """
-
-import re
 
 import pytest
 from PIL import Image
 
-from app import config, media, seo
+from app import config, media
 
-ORIGIN = "https://santella.dev"
 NAME = f"{'c' * 32}-960"
 STEM = f"2026/10/{NAME}"
-SHELL = '<html><head><title>x</title><meta name="description" content="" /></head><body></body></html>'
 
 
 @pytest.fixture
@@ -27,7 +22,6 @@ def media_root(tmp_path, monkeypatch):
     root = tmp_path.resolve()
     (root / "2026" / "10").mkdir(parents=True)
     monkeypatch.setattr(config, "MEDIA_ROOT", root)
-    monkeypatch.setattr(config, "SITE_ORIGIN", ORIGIN)
     return root
 
 
@@ -36,15 +30,10 @@ def _webp(root, mode, colour):
     return f"{config.MEDIA_URL}/{STEM}.webp"
 
 
-def _og_image(image):
-    document = seo.write_head(SHELL, "/blog/a-post", seo.Head("title", "description", image))
-    return re.search(r'property="og:image" content="([^"]*)"', document).group(1)
+def test_a_stored_cover_is_shared_as_a_jpeg(media_root):
+    image = media.shareable(_webp(media_root, "RGB", (200, 40, 40)))
 
-
-def test_a_stored_cover_is_shared_as_an_absolute_jpeg(media_root):
-    image = _og_image(_webp(media_root, "RGB", (200, 40, 40)))
-
-    assert image == f"{ORIGIN}{config.MEDIA_URL}/{STEM}.jpg"
+    assert image == f"{config.MEDIA_URL}/{STEM}.jpg"
     with Image.open(media_root / f"{STEM}.jpg") as written:
         assert written.format == "JPEG"
         assert written.size == (960, 540)
@@ -74,14 +63,18 @@ def test_the_twin_is_written_once(media_root):
 
 
 def test_a_foreign_cover_is_left_alone(media_root):
-    assert _og_image("https://example.com/cover.jpg") == "https://example.com/cover.jpg"
+    assert media.shareable("https://example.com/cover.jpg") == "https://example.com/cover.jpg"
 
 
-def test_a_missing_file_still_gets_an_absolute_url(media_root):
+def test_no_cover_shares_nothing(media_root):
+    assert media.shareable("") == ""
+
+
+def test_a_missing_file_keeps_its_webp(media_root):
     """No twin can be written, and a WebP card is better than no card."""
     url = f"{config.MEDIA_URL}/{STEM}.webp"
 
-    assert _og_image(url) == f"{ORIGIN}{url}"
+    assert media.shareable(url) == url
 
 
 def test_a_path_outside_the_media_tree_is_not_read(media_root):

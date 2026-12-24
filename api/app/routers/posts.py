@@ -108,7 +108,13 @@ def read_post(slug: str, request: Request):
         if row is None or (row["draft"] and not _signed_in(connection, request)):
             raise HTTPException(status_code=404, detail="no_such_post")
         tags = _tags_for(connection, [row["id"]]).get(row["id"], [])
-        return post_json(row, tags, include_body=True, srcset=media.srcset(connection, row["cover_url"]))
+        return _post_json(connection, row, tags)
+
+
+def _post_json(connection, row, tags):
+    """One whole post. A link preview reads its cover from the head."""
+    cover = row["cover_url"] or ""
+    return post_json(row, tags, include_body=True, srcset=media.srcset(connection, cover), share=media.shareable(cover))
 
 
 def _write_tags(connection, post_id: int, tags):
@@ -142,12 +148,7 @@ def create_post(body: PostBody, request: Request, _=Depends(require_writer)):
         )
         _write_tags(connection, post_id, body.tags)
         row = db.one(connection, "SELECT * FROM posts WHERE id = %s", (post_id,))
-        answer = post_json(
-            row,
-            sorted({t.strip().lower() for t in body.tags if t.strip()}),
-            include_body=True,
-            srcset=media.srcset(connection, row["cover_url"]),
-        )
+        answer = _post_json(connection, row, sorted({t.strip().lower() for t in body.tags if t.strip()}))
 
     _after_write()
     return answer
@@ -177,7 +178,7 @@ def update_post(post_id: int, patch: PostPatch, _=Depends(require_writer)):
 
         row = db.one(connection, "SELECT * FROM posts WHERE id = %s", (post_id,))
         tags = _tags_for(connection, [post_id]).get(post_id, [])
-        answer = post_json(row, tags, include_body=True, srcset=media.srcset(connection, row["cover_url"]))
+        answer = _post_json(connection, row, tags)
 
     _after_write()
     return answer

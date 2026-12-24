@@ -1,21 +1,21 @@
-"""The finished documents on disk, and how each one gets there.
+"""The prerendered documents on disk, and how each one gets there.
 
-A finished document is a page's HTML with the head for its URL written in. nginx
-serves it as a file, with an ETag, and sends a URL that has none to this process.
-Every document reaches the served tree through `put`, one rename each, so nginx
-never reads an unfinished or half-written file.
+srl writes each document whole, its head included (srl ADR-0157). nginx serves it
+as a file, with an ETag, and sends a URL that has none to this process. Every
+document reaches the served tree through `put`, one rename each, so nginx never
+reads a half-written file.
 
 Documents come from two places.
 
-- A deploy. CI builds them with no database, so it pushes them beside the renderer
-  and `put_build` finishes them here, before the restart.
+- A deploy. CI builds them, so it pushes them beside the renderer and
+  `put_build` puts the published ones in place, before the restart.
 - A write. The write says something changed, and one worker thread runs `srl
   prerender` for every published route against this process, into a staging
   directory. srl keeps a render record of what each page read, and renders only
-  the routes whose reads answer differently now. Each rendered document is
-  finished and put in place, and the others get their heads written again.
-  Without `RENDER_ROOT` there is no Chrome, so the worker writes only the heads
-  and the bodies stay as old as the last deploy.
+  the routes whose reads answer differently now. A head is written from what its
+  page read, so a document srl leaves alone keeps a head that is still right.
+  Without `RENDER_ROOT` there is no Chrome, so the documents stay as the last
+  deploy left them.
 
 A document exists only for a route that is published now. `withdraw` removes the
 others as soon as a post's write commits, because nginx would keep serving a post
@@ -100,7 +100,7 @@ def _documents(root: Path) -> dict[str, Path]:
 
 
 def document(path: str) -> Path | None:
-    """The finished document that answers one URL, if there is one. `/` gets the
+    """The document that answers one URL, if there is one. `/` gets the
     document of the route the router sends it to."""
     if config.WEB_ROOT is None:
         return None
@@ -163,8 +163,8 @@ def withdraw() -> None:
 
 
 def put_build(source: Path) -> list[str]:
-    """Finish the documents of the build whose public tree is `source` and put them
-    in place, for a deploy. The served tree must already hold that build's other
+    """Put the published documents of the build whose public tree is `source` in
+    place, for a deploy. The served tree must already hold that build's other
     files. Every other document goes, because it names the previous build's files,
     which the deploy deletes next."""
     served = config.WEB_ROOT
@@ -180,7 +180,7 @@ def put_build(source: Path) -> list[str]:
     placed = []
     for route, file in sorted(_documents(source).items()):
         if route in published:
-            put(route, seo.finish(file.read_text("utf-8"), route))
+            put(route, file.read_text("utf-8"))
             placed.append(route)
     _prune(set(placed) & _published())
     return placed
@@ -232,9 +232,7 @@ class Worker:
         # A draft, a deleted post and an old slug are not in this list, so they
         # get no document.
         routes = [path for path, _ in seo.routes()]
-        if routes and config.RENDER_ROOT is None:
-            self._write_heads(routes)
-        elif routes and not self._render(routes) and len(routes) > 1:
+        if routes and config.RENDER_ROOT is not None and not self._render(routes) and len(routes) > 1:
             # srl writes nothing when one route fails. Alone, the others still get theirs.
             for route in routes:
                 if self._stopping.is_set():
@@ -242,12 +240,6 @@ class Worker:
                 self._render([route])
         # This also removes a post withdrawn while Chrome rendered it.
         withdraw()
-
-    def _write_heads(self, routes: list[str]) -> None:
-        for route in routes:
-            file = document(route)
-            if file is not None:
-                put(route, seo.finish(file.read_text("utf-8"), route))
 
     def _render(self, routes: list[str]) -> bool:
         fallback = (config.RENDER_ROOT / "dist" / "web" / "public" / FALLBACK).read_bytes()
@@ -272,9 +264,7 @@ class Worker:
                 return True
             rendered = {entry["route"]: entry["reason"] for entry in outcome if entry["rendered"]}
             for route in rendered:
-                put(route, seo.finish(_file(staging, route).read_text("utf-8"), route))
-        # A head shows what the database says, which no page has to read.
-        self._write_heads([route for route in routes if route not in rendered])
+                put(route, _file(staging, route).read_text("utf-8"))
         if rendered:
             log.info(
                 "snapshots refreshed: %s",

@@ -3,7 +3,7 @@ import contextlib
 import logging
 
 from fastapi import FastAPI, Request
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, Response
+from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
 from . import config, db, packages, seo, snapshots
@@ -153,7 +153,7 @@ if config.MEDIA_ROOT.exists():
 
 
 # With WEB_ROOT set this process answers every navigation. In production nginx
-# serves the files and the finished documents, and sends here each URL that has
+# serves the files and the prerendered documents, and sends here each URL that has
 # neither. In development this process is the whole stack and serves them too.
 if config.WEB_ROOT is not None:
 
@@ -168,6 +168,5 @@ if config.WEB_ROOT is not None:
             return FileResponse(finished, media_type="text/html; charset=utf-8")
 
         # A URL with no document of its own: a tag, a post not rendered yet, a
-        # page that does not exist. One profile query each.
-        fallback = (config.WEB_ROOT / snapshots.FALLBACK).read_text("utf-8")
-        return HTMLResponse(seo.finish(fallback, request.url.path))
+        # page that does not exist. The page writes its own head once it runs.
+        return FileResponse(config.WEB_ROOT / snapshots.FALLBACK, media_type="text/html; charset=utf-8")

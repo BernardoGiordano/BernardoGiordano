@@ -23,6 +23,11 @@ def _profile(connection):
     return db.one(connection, "SELECT * FROM profile WHERE id = 1")
 
 
+def _profile_json(connection, row):
+    avatar = row["avatar_url"] or ""
+    return profile_json(row, media.srcset(connection, avatar), media.shareable(avatar))
+
+
 @router.get("/site")
 def site():
     """The shell in one request: a profile and the links under it are never
@@ -37,7 +42,7 @@ def site():
         profile = _profile(connection)
         links = db.rows(connection, "SELECT * FROM links ORDER BY position, id")
         return {
-            "profile": profile_json(profile, media.srcset(connection, profile["avatar_url"])),
+            "profile": _profile_json(connection, profile),
             "links": [link_json(row) for row in links],
             "totals": totals_json(packages.site_totals(connection)),
         }
@@ -52,8 +57,7 @@ def update_profile(patch: ProfilePatch, _=Depends(require_writer)):
             values = [fields[key] for key in fields if key in PROFILE_COLUMNS]
             if assignments:
                 db.execute(connection, f"UPDATE profile SET {assignments} WHERE id = 1", values)
-        row = _profile(connection)
-        return profile_json(row, media.srcset(connection, row["avatar_url"]))
+        return _profile_json(connection, _profile(connection))
 
 
 @router.post("/links", status_code=201)

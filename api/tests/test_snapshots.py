@@ -4,8 +4,8 @@
 writes a document for each route it renders, and leaves alone the routes listed
 in `unchanged`. So this is about how a burst of writes becomes one run, what
 lands in the served tree, and what happens when a run fails. Which routes a
-write touched is srl's to find. `seo.routes` and `seo.describe` are stubbed,
-since no database is read.
+write touched is srl's to find. `seo.routes` is stubbed, since no database is
+read.
 """
 
 import importlib
@@ -73,7 +73,6 @@ def render_root(tmp_path, monkeypatch):
     monkeypatch.setattr(config, "API_ORIGIN", "http://127.0.0.1:8001")
     monkeypatch.setattr(snapshots, "SETTLE_SECONDS", 0.2)
     monkeypatch.setattr(seo, "routes", lambda: [(path, None) for path in PUBLISHED])
-    monkeypatch.setattr(seo, "describe", lambda path: seo.Head(f"title {path}", "", None))
     snapshots.start()
     yield tmp_path
     snapshots.stop()
@@ -133,31 +132,27 @@ def _settled(file, text):
     raise AssertionError(f"{file} never held {text!r}")
 
 
-def test_a_rendered_document_is_finished_and_put_in_place(render_root):
+def test_a_rendered_document_is_put_in_place_as_srl_wrote_it(render_root):
     snapshots.changed()
 
     document = _settled(render_root / "served" / "blog" / "a-post" / "index.html", "rendered")
 
-    assert "rendered /blog/a-post" in document
-    assert "<title>title /blog/a-post</title>" in document
-    assert 'property="og:title"' in document
+    assert document == "<html><head><title>x</title></head><body>rendered /blog/a-post</body></html>"
 
 
-def test_a_route_srl_leaves_alone_keeps_its_body_and_gets_its_head(render_root):
+def test_a_route_srl_leaves_alone_keeps_its_document(render_root):
     cv = render_root / "served" / "cv" / "index.html"
     cv.parent.mkdir()
-    cv.write_text(seo.write_head(FALLBACK.replace("<app-root></app-root>", "kept"), "/cv", seo.Head("Old", "", None)), "utf-8")
+    kept = FALLBACK.replace("<app-root></app-root>", "kept")
+    cv.write_text(kept, "utf-8")
     (render_root / "unchanged").write_text("/cv", "utf-8")
 
     snapshots.changed()
 
     (run,) = _runs(render_root, 1)
     assert run["present"] == ["/cv"], "staging holds the documents nginx serves"
-    document = _settled(cv, "title /cv")
-    assert "kept" in document
-    assert "rendered" not in document
-    assert "Old" not in document
     _settled(render_root / "served" / "art" / "index.html", "rendered /art")
+    assert cv.read_text("utf-8") == kept
 
 
 def test_a_document_that_would_not_change_is_not_written(render_root):
@@ -234,18 +229,18 @@ def test_without_a_web_root_nothing_runs(monkeypatch):
     assert snapshots._worker is None
 
 
-def test_without_a_renderer_heads_are_written_again(render_root, monkeypatch):
+def test_without_a_renderer_documents_stay_as_they_are(render_root, monkeypatch):
     snapshots.stop()
     monkeypatch.setattr(config, "RENDER_ROOT", None)
     cv = render_root / "served" / "cv" / "index.html"
     cv.parent.mkdir()
-    cv.write_text(seo.write_head(FALLBACK, "/cv", seo.Head("Old", "", None)), "utf-8")
+    cv.write_text(FALLBACK, "utf-8")
     snapshots.start()
 
     snapshots.changed()
+    time.sleep(0.6)
 
-    document = _settled(cv, "title /cv")
-    assert "Old" not in document
+    assert cv.read_text("utf-8") == FALLBACK
     assert not (render_root / "runs.jsonl").exists()
 
 

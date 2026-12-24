@@ -1,5 +1,6 @@
 import { inject, guard, AUTH_SESSION } from '@srljs/core';
 
+import { postHead, sectionHead, siteHead } from './head.js';
 import { ART } from './services/art-service.js';
 import { BLOG } from './services/blog-service.js';
 import { CONTENT } from './services/content-service.js';
@@ -53,6 +54,9 @@ export function tagPath(name) {
  * The shell is a layout route: the left rail and the tab bar outlive every
  * navigation inside it, and only /login renders without them.
  *
+ * The shell's head is the site's, and each tab and post writes its own over it.
+ * /login keeps the head index.html carries.
+ *
  * @returns {RouteDef[]}
  */
 export function createRoutes() {
@@ -65,25 +69,29 @@ export function createRoutes() {
       path: '',
       load: () => import('./pages/shell-layout.js').then((m) => m.ShellLayout),
       resolve: { site: siteContent },
+      head: ({ pathname }) => siteHead(pathname),
       children: [
         { path: '', redirect: '/projects' },
         {
           path: 'projects',
           load: () => import('./pages/projects-page.js').then((m) => m.ProjectsPage),
           resolve: { rows: projectRows },
+          head: sectionHead('Projects'),
         },
         {
           path: 'art',
           load: () => import('./pages/art-page.js').then((m) => m.ArtPage),
           resolve: { rows: artRows },
+          head: sectionHead('Art'),
         },
         {
           path: 'cv',
           load: () => import('./pages/cv-page.js').then((m) => m.CvPage),
           resolve: { sections: cvSections },
+          head: sectionHead('CV'),
         },
-        { path: 'blog', load: blogPage, resolve: { list: postList } },
-        { path: 'blog/tag/:tag', load: blogPage, resolve: { list: postList } },
+        { path: 'blog', load: blogPage, resolve: { list: postList }, head: sectionHead('Blog') },
+        { path: 'blog/tag/:tag', load: blogPage, resolve: { list: postList }, head: sectionHead('Blog') },
         // Before `blog/:slug`, which would otherwise match it and look for a post
         // called "new". First match wins, and the order here is that order.
         {
@@ -106,6 +114,7 @@ export function createRoutes() {
               import('./components/md-body.js').then((m) => m.loadMarkdown()),
             ]).then(([m]) => m.PostPage),
           resolve: { post: postBySlug },
+          head: postHead,
           canDeactivate: ({ element }) => mayLeave(element),
         },
         { path: '*', component: NotFoundPage },

@@ -1,127 +1,36 @@
-import html
 import re
 from datetime import datetime, timezone
 from email.utils import format_datetime
-from typing import NamedTuple
 from xml.sax.saxutils import escape
 
-from . import config, db, media
+from . import config, db
 
-# Every document leaves the build with the same <head>, so no page has a <title>
-# a crawler can read for its URL or a description a social card can quote. This
-# writes the four tags that matter into a document's head for its URL, and
-# serves the two documents a blog is expected to have. app/snapshots.py finishes
-# each document with it and puts the result where nginx serves it.
-
-TITLE = re.compile(r"<title>.*?</title>", re.S)
-DESCRIPTION = re.compile(r'<meta name="description" content=".*?"\s*/?>', re.S)
-
-# The social tags `write_head` adds, each with the whitespace before it. A head
-# written again drops the old ones first.
-SOCIAL = re.compile(r'\s*<meta (?:property="og:|name="twitter:)[^>]*>')
+# The feed and the sitemap. Each page's head comes from its route in
+# web/src/head.js, which srl writes on every navigation and into every
+# prerendered document.
 
 # Where the router sends `/`. The front door is answered with this route's
 # document, so it paints as early as the page it becomes.
 FRONT_ROUTE = "/projects"
 
 
-class Head(NamedTuple):
-    title: str
-    description: str
-    image: str | None
-
-
 def _absolute(url: str) -> str:
-    """A path the site serves, as an address a reader can fetch. A feed and a
-    social card are both read away from this site, so a bare `/media/…` in either
-    resolves against the reader's host, or against nothing for a scraper."""
+    """A path the site serves, as an address a reader can fetch. A feed is read
+    away from this site, so a bare `/media/…` in it resolves against the reader's
+    host."""
     if url == "" or url.startswith(("http://", "https://")):
         return url
     return f"{config.SITE_ORIGIN}{url}"
 
 
-def _meta(title: str, description: str, url: str, image: str | None) -> str:
-    tags = [
-        f'<meta property="og:title" content="{html.escape(title, quote=True)}" />',
-        f'<meta property="og:description" content="{html.escape(description, quote=True)}" />',
-        f'<meta property="og:url" content="{html.escape(url, quote=True)}" />',
-        '<meta property="og:type" content="website" />',
-        '<meta name="twitter:card" content="summary_large_image" />',
-    ]
-    if image:
-        tags.append(f'<meta property="og:image" content="{html.escape(image, quote=True)}" />')
-    return "\n    ".join(tags)
-
-
 def _first_paragraph(markdown: str, limit: int = 200) -> str:
+    """The opening paragraph as plain text. web/src/head.js has the same rule for
+    a post's description."""
     for block in markdown.split("\n\n"):
         text = re.sub(r"[#*_>`\[\]!]|\(https?://[^)]*\)", "", block).strip()
         if text:
             return text[:limit].rstrip() + ("…" if len(text) > limit else "")
     return ""
-
-
-def describe(path: str) -> Head:
-    """Title, description and image for one URL. One query at most, and a miss
-    falls back to the site's own description rather than failing the page. A post
-    that is not published gets the site's head, like any URL the site does not
-    have."""
-    with db.connect() as connection:
-        profile = db.one(connection, "SELECT name, headline, bio, avatar_url FROM profile WHERE id = 1")
-        site_title = profile["name"] or config.SITE_TITLE
-        site_description = profile["headline"] or profile["bio"][:200]
-        avatar = profile["avatar_url"] or None
-
-        match = re.fullmatch(r"/blog/([A-Za-z0-9-]+)/?", path)
-        if match is not None:
-            post = db.one(
-                connection,
-                "SELECT title, summary, body, cover_url FROM posts WHERE slug = %s AND draft = 0",
-                (match.group(1),),
-            )
-            if post is None:
-                return Head(site_title, site_description, avatar)
-            summary = post["summary"] or _first_paragraph(post["body"])
-            return Head(f"{post['title']} — {site_title}", summary, post["cover_url"] or avatar)
-
-        # A tagged list is titled as the blog. The tag stays out of the head
-        # because it comes from the URL, and anybody can write one.
-        if re.fullmatch(r"/blog/tag/[^/]+/?", path):
-            path = "/blog"
-
-        section = {
-            "/projects": "Projects",
-            "/art": "Art",
-            "/cv": "CV",
-            "/blog": "Blog",
-        }.get(path.rstrip("/") or FRONT_ROUTE)
-
-        if section is not None:
-            return Head(f"{section} — {site_title}", site_description, avatar)
-        return Head(site_title, site_description, avatar)
-
-
-def write_head(document: str, path: str, head: Head) -> str:
-    """`document` with the title, description and social tags `head` gives `path`.
-    Only the head is rewritten, because a prerendered body can hold a <title> of
-    its own, inside an inline SVG. Writing a head twice gives the same document."""
-    url = f"{config.SITE_ORIGIN}{path}"
-    image = _absolute(media.shareable(head.image)) if head.image else None
-
-    top, end, body = document.partition("</head>")
-    top = TITLE.sub(f"<title>{html.escape(head.title)}</title>", top, count=1)
-    top = DESCRIPTION.sub(
-        f'<meta name="description" content="{html.escape(head.description, quote=True)}" />',
-        top,
-        count=1,
-    )
-    top = SOCIAL.sub("", top).rstrip()
-    return f"{top}\n    {_meta(head.title, head.description, url, image)}\n  {end}{body}"
-
-
-def finish(document: str, path: str) -> str:
-    """`document` with the head `path` gets from the database."""
-    return write_head(document, path, describe(path))
 
 
 def _element(name: str, value) -> str:

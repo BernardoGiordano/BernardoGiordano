@@ -6,7 +6,7 @@ in the life of the site and a CLI framework would be more code than the commands
   refresh-stats [--force]      poll GitHub and the package registries now
   purge-sessions               drop expired sessions, old login attempts and
                                spent visit marks
-  put-documents <public dir>   finish a build's documents and put them in
+  put-documents <public dir>   put a build's published documents in
                                WEB_ROOT, for a deploy
 """
 

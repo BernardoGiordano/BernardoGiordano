@@ -1,12 +1,15 @@
 import { provide } from '@srljs/core';
 import { assert } from '@srljs/core/testing/harness.js';
 
+import { firstParagraph } from '../src/head.js';
 import { createRoutes, postBySlug, postList, projectRows, tagPath } from '../src/routes.js';
 import { BLOG } from '../src/services/blog-service.js';
+import { CONTENT, ContentService } from '../src/services/content-service.js';
 import { PROJECTS, ProjectsService } from '../src/services/projects-service.js';
 
 /** @import { ApiClient } from '@srljs/core' */
-/** @import { RouteDef } from '@core/navigation/types.js' */
+/** @import { RouteDef, RouteHead } from '@core/navigation/types.js' */
+/** @import { Post, Profile } from '../src/services/types.js' */
 
 /**
  * An `ApiClient` that answers every read with `answer`, and counts the reads.
@@ -98,5 +101,83 @@ describe('post route', () => {
     body.markdown = '# Rendered at once';
 
     assert.equal(body.querySelector('h1')?.textContent, 'Rendered at once');
+  });
+});
+
+describe('page heads', () => {
+  beforeEach(() => {
+    const content = new ContentService(/** @type {ApiClient} */ (/** @type {unknown} */ ({})));
+    content.profile.value = /** @type {Profile} */ ({
+      name: 'Bernardo',
+      headline: 'Writes software',
+      bio: 'A longer bio',
+      avatarShareUrl: '/media/avatar.jpg',
+    });
+    provide(CONTENT, () => content);
+  });
+
+  /**
+   * The head the route at `path` writes, as srl's router would ask for it.
+   *
+   * @param {string} path a child path of the shell, or '' for the shell itself
+   * @param {string} pathname
+   * @param {Record<string, unknown>} [data]
+   * @returns {Required<RouteHead>}
+   */
+  function headOf(path, pathname, data = {}) {
+    const shell = createRoutes().find((route) => route.path === '');
+    const route = path === '' ? shell : shell?.children?.find((child) => child.path === path);
+    const head = route?.head;
+    const context = { route: /** @type {RouteDef} */ (route), params: {}, data, pathname, query: new URLSearchParams() };
+    const written = typeof head === 'function' ? head(context) : head;
+    return { title: written?.title ?? '', meta: written?.meta ?? [] };
+  }
+
+  /**
+   * @param {RouteHead} head
+   * @param {string} key a `name` or a `property`
+   */
+  function meta(head, key) {
+    return head.meta?.find((tag) => (tag.name ?? tag.property) === key)?.content;
+  }
+
+  it('title a tab with its name, and name every URL in full', () => {
+    const head = headOf('blog/tag/:tag', '/blog/tag/games');
+
+    assert.equal(head.title, 'Blog — Bernardo');
+    assert.equal(meta(head, 'description'), 'Writes software');
+    assert.equal(meta(head, 'og:url'), 'https://santella.dev/blog/tag/games');
+    assert.equal(meta(head, 'og:image'), 'https://santella.dev/media/avatar.jpg');
+    assert.equal(meta(head, 'twitter:card'), 'summary_large_image');
+  });
+
+  it('title any other page with the site', () => {
+    assert.equal(headOf('', '/nowhere').title, 'Bernardo');
+  });
+
+  it("describe a post with its summary or its opening, and show its cover", () => {
+    const post = /** @type {Post} */ ({
+      title: 'A post',
+      summary: '',
+      body: '# Heading\n\nThe *first* [paragraph](https://example.com).',
+      coverShareUrl: '/media/cover.jpg',
+    });
+
+    const head = headOf('blog/:slug', '/blog/a-post', { post });
+
+    assert.equal(head.title, 'A post — Bernardo');
+    assert.equal(meta(head, 'og:title'), 'A post — Bernardo');
+    assert.equal(meta(head, 'description'), 'Heading');
+    assert.equal(meta(head, 'og:image'), 'https://santella.dev/media/cover.jpg');
+
+    const summarised = headOf('blog/:slug', '/blog/a-post', { post: { ...post, summary: 'Short', coverShareUrl: '' } });
+    assert.equal(meta(summarised, 'og:description'), 'Short');
+    assert.equal(meta(summarised, 'og:image'), 'https://santella.dev/media/avatar.jpg', 'no cover, so the avatar');
+  });
+
+  it('cut an opening paragraph to plain text', () => {
+    assert.equal(firstParagraph('\n\n> The **quote** [link](https://a.example)'), 'The quote link');
+    assert.equal(firstParagraph('x'.repeat(201)), `${'x'.repeat(200)}…`);
+    assert.equal(firstParagraph(''), '');
   });
 });

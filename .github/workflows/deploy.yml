@@ -64,10 +64,9 @@ jobs:
       # against.
       #
       # The build also prerenders every route the live sitemap lists into
-      # <route>/index.html, reading the live API. The server writes the per-URL
-      # head into each one before nginx serves it, because this job has no
-      # database. A prerender that fails fails the deploy, and so does a live site
-      # that does not answer. A manual run with prerender unticked builds
+      # <route>/index.html, reading the live API. Each document carries the head
+      # its route writes (web/src/head.js). A prerender that fails fails the
+      # deploy, and so does a live site that does not answer. A manual run with prerender unticked builds
       # index.html alone, which deploys a fix while the API is down.
       - name: Build
         env:
@@ -143,10 +142,9 @@ jobs:
       # The renderer's packages are installed only where api.env sets RENDER_ROOT,
       # because that server also needs Node and Chrome. No install script runs there.
       #
-      # `put-documents` writes the head for each route into the build's documents,
-      # from the database, and renames each into the web root. It removes every
-      # other document, so a route the build has no document for goes to the
-      # application until the worker renders it.
+      # `put-documents` renames each published document of the build into the
+      # web root. It removes every other document, so a route the build has no
+      # document for goes to the application until the worker renders it.
       - name: Install, migrate, put the documents in place, restart
         env:
           TARGET: ${{ secrets.USERNAME }}@${{ secrets.HOST }}

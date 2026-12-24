@@ -9,6 +9,8 @@ export interface Profile {
   avatarUrl: string;
   /** The `srcset` for `avatarUrl`, or '' where the picture has one variant only. */
   avatarSrcset: string;
+  /** `avatarUrl` as a link preview can decode it, or '' without an avatar. */
+  avatarShareUrl: string;
   email: string;
 }
 
@@ -133,6 +135,8 @@ export interface PostSummary {
 
 export interface Post extends PostSummary {
   body: string;
+  /** `coverUrl` as a link preview can decode it, or '' without a cover. */
+  coverShareUrl: string;
 }
 
 /** One page of the blog list, and every tag the filter offers. */
