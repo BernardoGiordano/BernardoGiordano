@@ -33,8 +33,8 @@ GITHUB_TOKEN = os.environ.get("GITHUB_TOKEN", "")
 GITHUB_REFRESH_HOURS = int(os.environ.get("GITHUB_REFRESH_HOURS", "6"))
 
 # The accounts the site's two totals add up. Not the project list: that is a
-# curation of five or six things worth a paragraph each, and the numbers in the
-# tab bar are meant to be the whole of the work — which is currently 38
+# curation of five or six things worth a paragraph each, and the numbers over
+# the list are meant to be the whole of the work — which is currently 38
 # repositories across a personal account and an organisation.
 #
 # A sweep of these costs one listing request per account plus one per non-fork

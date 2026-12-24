@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import db, media, packages, snapshots
+from .. import db, media, packages, pixels, snapshots
 from ..auth import require_writer
 from ..models import LinkBody, LinkPatch, ProfilePatch, Reorder, link_json, profile_json, totals_json
 
@@ -25,7 +25,7 @@ def _profile(connection):
 
 def _profile_json(connection, row):
     avatar = row["avatar_url"] or ""
-    return profile_json(row, media.srcset(connection, avatar), media.shareable(avatar))
+    return profile_json(row, media.srcset(connection, avatar), media.shareable(avatar), pixels.portrait(avatar))
 
 
 @router.get("/site")
@@ -33,11 +33,8 @@ def site():
     """The shell in one request: a profile and the links under it are never
     rendered apart, so they are never fetched apart.
 
-    The totals ride along for the same reason. They belong to the tab bar, which
-    is on every page, and they used to be the project list added up on the client
-    — which meant every page loaded the whole project list to print two numbers,
-    and printed the wrong two, because the list is a curation and the numbers are
-    supposed to be the whole of the work."""
+    The totals ride along, so that no page adds up a list to print them. The project
+    list is a curation, and the numbers are the whole of the work."""
     with db.connect() as connection:
         profile = _profile(connection)
         links = db.rows(connection, "SELECT * FROM links ORDER BY position, id")

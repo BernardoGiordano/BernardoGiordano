@@ -22,8 +22,8 @@ def _iso(value):
     return str(value)
 
 
-def profile_json(row, srcset: str = "", share: str = "") -> dict:
-    """`srcset` and `share` are passed in rather than looked up here: these
+def profile_json(row, srcset: str = "", share: str = "", pixels: dict | None = None) -> dict:
+    """`srcset`, `share` and `pixels` are passed in rather than looked up here: these
     functions take a row and return a shape, and a serialiser that reached for a
     connection or the disk would make every caller's cost depend on what it
     decided to print."""
@@ -39,6 +39,7 @@ def profile_json(row, srcset: str = "", share: str = "") -> dict:
         "avatarUrl": row["avatar_url"],
         "avatarSrcset": srcset,
         "avatarShareUrl": share,
+        "avatarPixels": pixels,
     }
 
 
@@ -84,7 +85,7 @@ def package_json(row) -> dict | None:
 
 
 def totals_json(row) -> dict:
-    """The tab bar's two numbers. Not derived from the project list: `owned_repos`
+    """The numbers over the project list. Not derived from the project list: `owned_repos`
     is every repository the accounts in GITHUB_OWNERS own, and the curated list is
     a handful of them."""
     return {
@@ -118,7 +119,7 @@ def project_json(row, stats=None, package=None) -> dict:
     }
 
 
-def art_json(row, srcset: str = "") -> dict:
+def art_json(row, srcset: str = "", pixels: dict | None = None) -> dict:
     return {
         "id": row["id"],
         "title": row["title"],
@@ -130,6 +131,7 @@ def art_json(row, srcset: str = "") -> dict:
         "formats": as_list(row["formats"]),
         "coverUrl": row["cover_url"],
         "coverSrcset": srcset,
+        "coverPixels": pixels,
         "bandcampAlbumId": row["bandcamp_album_id"],
         "catalogNumber": row["catalog_number"],
         "links": as_list(row["links"]),
@@ -159,7 +161,9 @@ def cv_section_json(row, items) -> dict:
     }
 
 
-def post_json(row, tags, include_body: bool, srcset: str = "", share: str = "") -> dict:
+def post_json(
+    row, tags, include_body: bool, srcset: str = "", share: str = "", pixels: dict | None = None
+) -> dict:
     body = {
         "id": row["id"],
         "slug": row["slug"],
@@ -169,6 +173,7 @@ def post_json(row, tags, include_body: bool, srcset: str = "", share: str = "") 
         "tags": tags,
         "coverUrl": row["cover_url"],
         "coverSrcset": srcset,
+        "coverPixels": pixels,
         "readingMinutes": row["reading_minutes"],
         "language": row["language"],
         "draft": bool(row["draft"]),

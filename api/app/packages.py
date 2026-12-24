@@ -168,7 +168,7 @@ def refresh_package(connection, registry: str, name: str, force: bool = False) -
 
     A failure is recorded in `last_error` and leaves the previous number in
     place, the same bargain `github.refresh_repo` makes: a registry having a bad
-    afternoon should show yesterday's count, not a blank chip.
+    afternoon should show yesterday's count, not a blank.
     """
     if not valid(registry, name):
         return False
@@ -250,14 +250,14 @@ def refresh_all(force: bool = False) -> dict:
 
 
 def site_totals(connection) -> dict:
-    """The tab bar's two numbers, with a registry standing in for GitHub wherever
+    """The numbers over the project list, with a registry standing in for GitHub wherever
     a project declares one.
 
     Substitution and not addition. A project that publishes to npm usually also
     tags releases, and counting both would report the same work twice — so a
     repository named by a project with a package is left out of the GitHub sum
     and the package's figure is added in its place. That is the same rule the
-    cards apply, and the two numbers agreeing with the chips under them is the
+    cards apply, and the two numbers agreeing with the rows under them is the
     whole point.
 
     `downloads_override` still does not enter into it. An override is one card's

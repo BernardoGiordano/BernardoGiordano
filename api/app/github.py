@@ -271,7 +271,7 @@ def refresh_owner(owner: str, force: bool = False) -> dict:
     about.
 
     A failure leaves the previous numbers in place, the same bargain
-    `refresh_repo` makes: the tab bar should show yesterday's total rather than a
+    `refresh_repo` makes: the page should show yesterday's total rather than a
     smaller one it cannot justify.
     """
     quiet = {"owner": owner, "repos": 0, "downloads": 0, "failed": 0, "skipped": True}
@@ -371,7 +371,7 @@ def refresh_all(force: bool = False) -> dict:
             db.execute(connection, "DELETE FROM owned_repos")
 
     # The project repositories first, then the accounts they belong to: a rate
-    # limit reached halfway should cost the two numbers in the tab bar rather
+    # limit reached halfway should cost the two numbers over the project list rather
     # than the language, the licence and the release line the cards are made of.
     owners = [refresh_owner(owner, force=force) for owner in config.GITHUB_OWNERS]
 

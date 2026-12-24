@@ -2,7 +2,7 @@ import re
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
-from .. import auth, db, media, snapshots
+from .. import auth, db, media, pixels, snapshots
 from ..auth import require_writer
 from ..models import PostBody, PostPatch, post_json
 
@@ -87,7 +87,13 @@ def list_posts(
 
         return {
             "rows": [
-                post_json(row, grouped.get(row["id"], []), include_body=False, srcset=covers.get(row["cover_url"], ""))
+                post_json(
+                    row,
+                    grouped.get(row["id"], []),
+                    include_body=False,
+                    srcset=covers.get(row["cover_url"], ""),
+                    pixels=pixels.dissolve(row["cover_url"], pixels.POST),
+                )
                 for row in rows
             ],
             "total": total["n"],
@@ -114,7 +120,14 @@ def read_post(slug: str, request: Request):
 def _post_json(connection, row, tags):
     """One whole post. A link preview reads its cover from the head."""
     cover = row["cover_url"] or ""
-    return post_json(row, tags, include_body=True, srcset=media.srcset(connection, cover), share=media.shareable(cover))
+    return post_json(
+        row,
+        tags,
+        include_body=True,
+        srcset=media.srcset(connection, cover),
+        share=media.shareable(cover),
+        pixels=pixels.dissolve(cover, pixels.POST),
+    )
 
 
 def _write_tags(connection, post_id: int, tags):

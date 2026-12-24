@@ -1,8 +1,10 @@
+import contextlib
 import hashlib
 import io
 import os
 import uuid
 from datetime import datetime, timezone
+from pathlib import Path
 
 from PIL import Image, ImageOps, UnidentifiedImageError
 
@@ -169,6 +171,26 @@ def srcset(connection, url: str) -> str:
 # never goes stale and nginx serves it under the same immutable header.
 
 
+def stored_file(url: str) -> Path | None:
+    """The file behind one variant URL, or None for anything this site did not write."""
+    if base_of(url) is None:
+        return None
+    file = (config.MEDIA_ROOT / url[len(config.MEDIA_URL) + 1 :]).resolve()
+    return file if file.is_relative_to(config.MEDIA_ROOT) else None
+
+
+@contextlib.contextmanager
+def written_whole(target: Path):
+    """A private name to write `target` under. It is renamed into place at the end, so
+    nginx never serves a half-written file to a request that arrives mid-encode."""
+    temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}")
+    try:
+        yield temporary
+        os.replace(temporary, target)
+    finally:
+        temporary.unlink(missing_ok=True)
+
+
 def shareable(url: str) -> str:
     """A JPEG twin of one stored WebP variant, or a PNG when the picture has
     transparency. libwebp drops an alpha plane that is fully opaque, so a decoded
@@ -176,32 +198,24 @@ def shareable(url: str) -> str:
 
     Anything this site did not write comes back unchanged, and so does a variant
     whose file cannot be read, because a WebP card is better than no card."""
-    if base_of(url) is None:
+    source = stored_file(url)
+    if source is None:
         return url
-    stem = url[len(config.MEDIA_URL) + 1 : -len(".webp")]
-    source = (config.MEDIA_ROOT / f"{stem}.webp").resolve()
-    if not source.is_relative_to(config.MEDIA_ROOT):
-        return url
+    stem = url[: -len(".webp")]
 
     for suffix in (".jpg", ".png"):
         if source.with_suffix(suffix).is_file():
-            return f"{config.MEDIA_URL}/{stem}{suffix}"
+            return f"{stem}{suffix}"
 
-    # Written under a private name and renamed into place, so nginx never serves
-    # a half-written file to a scraper that arrives mid-encode.
-    temporary = None
     try:
         with Image.open(source) as image:
             transparent = "A" in image.getbands()
             target = source.with_suffix(".png" if transparent else ".jpg")
-            temporary = target.with_name(f".{target.name}.{uuid.uuid4().hex}")
-            if transparent:
-                image.save(temporary, "PNG", optimize=True)
-            else:
-                image.convert("RGB").save(temporary, "JPEG", quality=88, optimize=True, progressive=True)
-        os.replace(temporary, target)
+            with written_whole(target) as temporary:
+                if transparent:
+                    image.save(temporary, "PNG", optimize=True)
+                else:
+                    image.convert("RGB").save(temporary, "JPEG", quality=88, optimize=True, progressive=True)
     except (UnidentifiedImageError, OSError):
-        if temporary is not None:
-            temporary.unlink(missing_ok=True)
         return url
-    return f"{config.MEDIA_URL}/{stem}{target.suffix}"
+    return f"{stem}{target.suffix}"

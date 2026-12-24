@@ -145,7 +145,7 @@ CREATE TABLE IF NOT EXISTS package_stats (
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
 -- Every repository the site's owners own, which is a different question from the
--- project list. The two numbers in the tab bar are the whole account plus the
+-- project list. The two numbers over that list are the whole account plus the
 -- whole organisation, and most of what they add up to has no card on the site: a
 -- repository with fifty stars and no description is still fifty stars somebody
 -- gave it.
