@@ -185,6 +185,14 @@ html {
   width: 100%;
 }
 
+/* The project numbers hang in this padding until the page is narrow enough to drop
+   them, and the window has no margin of its own to lend at these widths. */
+@media (min-width: 1181px) and (max-width: 1340px) {
+  .frame {
+    padding-inline: 48px;
+  }
+}
+
 .shell > .page {
   flex: 1 0 auto;
   padding-block: 22px 72px;
