@@ -142,7 +142,7 @@ jobs:
       # pretend to be one.
       #
       # The renderer's packages are installed only where api.env sets RENDER_ROOT,
-      # because that server also needs Node and Chrome. No install script runs there.
+      # because that server also needs Node. No install script runs there.
       #
       # `put-documents` renames each published document of the build into the
       # web root. It removes every other document, so a route the build has no

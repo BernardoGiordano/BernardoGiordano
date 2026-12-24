@@ -37,8 +37,8 @@ with open("runs.jsonl", "a") as runs:
 print("a warning", file=sys.stderr)
 if "/slow" in routes:
     time.sleep(60)
-if os.path.exists("chrome-fails"):
-    print("No Chrome installation found.", file=sys.stderr)
+if os.path.exists("srl-refuses"):
+    print("served holds another build.", file=sys.stderr)
     sys.exit(1)
 if os.path.exists("deploy-lands"):
     with open(os.path.join("served", "index.csr.html"), "w") as fallback:
@@ -123,6 +123,7 @@ def test_the_command_names_the_build_a_staging_directory_this_process_and_the_re
         "--proxy", "/auth/=http://127.0.0.1:8001",
         "--proxy", "/media/=http://127.0.0.1:8001",
         "--record", str(render_root / "render-record.json"),
+        "--renderer", "node",
         "--json",
     ]
     assert staging != str(render_root / "served")
@@ -196,7 +197,7 @@ def test_a_post_withdrawn_during_a_render_gets_no_document(render_root, monkeypa
     assert (render_root / "served" / "blog" / "index.html").exists()
 
 
-def test_chrome_never_sees_the_database_password(render_root, monkeypatch):
+def test_srl_never_sees_the_database_password(render_root, monkeypatch):
     monkeypatch.setenv("DB_PASSWORD", "secret")
     snapshots.changed()
 
@@ -216,20 +217,20 @@ def test_a_failing_route_keeps_its_document_and_the_others_are_put(render_root, 
 
     _settled(render_root / "served" / "cv" / "index.html", "rendered /cv")
 
-    assert len(_runs(render_root, 1)) == 1, "one run, and one Chrome"
+    assert len(_runs(render_root, 1)) == 1, "one run"
     assert art.read_text("utf-8") == kept
     assert "srl could not render /art: its navigation failed." in caplog.text
 
 
 def test_a_run_that_fails_before_rendering_puts_nothing(render_root, caplog):
-    (render_root / "chrome-fails").touch()
+    (render_root / "srl-refuses").touch()
     snapshots.changed()
 
     _runs(render_root, 1)
     time.sleep(0.5)
 
     assert not (render_root / "served" / "cv").exists()
-    assert "No Chrome installation found." in caplog.text
+    assert "served holds another build." in caplog.text
 
 
 def test_stopping_ends_a_run_in_progress(render_root, monkeypatch):

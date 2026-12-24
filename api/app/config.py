@@ -76,14 +76,14 @@ IMAGE_QUALITY = int(os.environ.get("IMAGE_QUALITY", "82"))
 
 # The served public tree. Set, this process keeps a finished document per
 # published route there, and answers a navigation nginx sends it with that
-# document, or with the fallback and the head for the URL.
+# document, or with the fallback.
 WEB_ROOT = Path(os.environ["WEB_ROOT"]).resolve() if os.environ.get("WEB_ROOT") else None
 
 # Where the site's package.json, its node_modules and its build, dist/web, sit on
 # this machine. srl keeps its render record here too. Set, a write renders again
-# the documents whose reads changed, which needs Node and Chrome here. Unset, a
-# write rewrites only the heads, and a body is as old as the last deploy.
+# the documents whose reads changed, which needs Node here. Unset, a document is as
+# old as the last deploy.
 RENDER_ROOT = Path(os.environ["RENDER_ROOT"]).resolve() if os.environ.get("RENDER_ROOT") else None
 
-# This process, as the Chrome that renders those documents reaches it.
+# This process, as the renderer of those documents reaches it.
 API_ORIGIN = os.environ.get("API_ORIGIN", "http://127.0.0.1:8001")

@@ -15,8 +15,9 @@ Documents come from two places.
   the routes whose reads answer differently now. A head is written from what its
   page read, so a document srl leaves alone keeps a head that is still right. A
   route srl can't render keeps its document and its record entry, so the next
-  run tries it again. Without `RENDER_ROOT` there is no Chrome, so the documents
-  stay as the last deploy left them.
+  run tries it again. srl renders in Node here, which writes the documents Chrome
+  would in a third of the memory (ADR-0162 in srl). Without `RENDER_ROOT` nothing
+  renders, so the documents stay as the last deploy left them.
 
 A document exists only for a route that is published now. `withdraw` removes the
 others as soon as a post's write commits, because nginx would keep serving a post
@@ -48,16 +49,16 @@ log = logging.getLogger("santella.snapshots")
 # Edits come in bursts, because every field saves on its own.
 SETTLE_SECONDS = 5
 
-# srl gives each route 30 seconds to settle, and Chrome needs some to start.
+# srl gives each route 30 seconds to settle, and Node needs some to start.
 ROUTE_SECONDS = 30
 START_SECONDS = 60
 
 # What the pages read. The build forwards the same three. ADR-0149 in srl.
 FORWARDED = ("/api/", "/auth/", "/media/")
 
-# Chrome and Node get these and nothing else. The rest of the environment holds the
-# database password.
-ENVIRONMENT = ("PATH", "HOME", "LANG", "TZ", "CHROME_PATH", "XDG_CONFIG_HOME", "XDG_CACHE_HOME")
+# srl gets these and nothing else. The rest of the environment holds the database
+# password.
+ENVIRONMENT = ("PATH", "HOME", "LANG", "TZ")
 
 # A path segment srl's build writes a document under. ADR-0144.
 SEGMENT = re.compile(r"[a-z0-9][a-z0-9._-]*")
@@ -189,8 +190,8 @@ def put_build(source: Path) -> list[str]:
 
 
 class Worker:
-    """One thread and whether something changed. One run at a time, because a run
-    may start a Chrome, and two runs would write the same files."""
+    """One thread and whether something changed. One run at a time, because two runs
+    would write the same files."""
 
     def __init__(self):
         self._changed = threading.Condition()
@@ -203,8 +204,8 @@ class Worker:
         self._thread.start()
 
     def stop(self) -> None:
-        """Ask a run in progress to end. srl closes its Chrome on SIGTERM, and
-        writes no document it has not finished."""
+        """Ask a run in progress to end. srl writes no document it has not
+        finished."""
         self._stopping.set()
         with self._changed:
             self._changed.notify()
@@ -236,7 +237,7 @@ class Worker:
         routes = [path for path, _ in seo.routes()]
         if routes and config.RENDER_ROOT is not None:
             self._render(routes)
-        # This also removes a post withdrawn while Chrome rendered it.
+        # This also removes a post withdrawn while srl rendered it.
         withdraw()
 
     def _render(self, routes: list[str]) -> None:
@@ -255,7 +256,7 @@ class Worker:
             outcome = self._run(routes, staging)
             if outcome is None:
                 return
-            # A deploy can land while Chrome renders, and a document names the
+            # A deploy can land while srl renders, and a document names the
             # files of its own build.
             if (config.WEB_ROOT / FALLBACK).read_bytes() != fallback:
                 log.warning("a deploy landed while %s rendered, so they were dropped", " ".join(routes))
@@ -323,6 +324,7 @@ def command(routes: list[str], out: Path) -> list[str]:
         *(part for route in routes for part in ("--route", route)),
         *(part for prefix in FORWARDED for part in ("--proxy", f"{prefix}={config.API_ORIGIN}")),
         "--record", str(root / RECORD),
+        "--renderer", "node",
         "--json",
     ]
 
