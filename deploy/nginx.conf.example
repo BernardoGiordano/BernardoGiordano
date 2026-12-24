@@ -172,7 +172,7 @@ server {
         add_header X-Frame-Options           "DENY" always;
     }
 
-    location = /index.html {
+    location = /index.csr.html {
         add_header Cache-Control "private, no-cache";
         add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
         add_header X-Content-Type-Options    "nosniff" always;
@@ -197,7 +197,7 @@ server {
     # answered from it, with an ETag, so a repeat visit gets a 304. The
     # application answers a route with none: a tag, a post not rendered yet, a
     # page that does not exist. Every document gets the class the artifact gives
-    # index.html.
+    # its fallback, index.csr.html.
     location = / {
         try_files /projects/index.html @app;
         add_header Cache-Control "private, no-cache";

@@ -41,7 +41,7 @@ if os.path.exists("chrome-fails"):
     print("No Chrome installation found.", file=sys.stderr)
     sys.exit(1)
 if os.path.exists("deploy-lands"):
-    with open(os.path.join("served", "index.html"), "w") as fallback:
+    with open(os.path.join("served", "index.csr.html"), "w") as fallback:
         fallback.write("the next build")
 unchanged = open("unchanged").read().split() if os.path.exists("unchanged") else []
 failing = ["/art"] if os.path.exists("art-fails") else []
@@ -70,10 +70,10 @@ def render_root(tmp_path, monkeypatch):
     srl.chmod(0o755)
     public = tmp_path / "dist" / "web" / "public"
     public.mkdir(parents=True)
-    (public / "index.html").write_text(FALLBACK, "utf-8")
+    (public / "index.csr.html").write_text(FALLBACK, "utf-8")
     served = tmp_path / "served"
     served.mkdir()
-    (served / "index.html").write_text(FALLBACK, "utf-8")
+    (served / "index.csr.html").write_text(FALLBACK, "utf-8")
     monkeypatch.setattr(config, "RENDER_ROOT", tmp_path)
     monkeypatch.setattr(config, "WEB_ROOT", served)
     monkeypatch.setattr(config, "API_ORIGIN", "http://127.0.0.1:8001")

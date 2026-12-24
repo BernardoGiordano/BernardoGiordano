@@ -24,9 +24,10 @@
  * one, and `/assets/app-root-*.js` must not be answered by the rule that exists
  * to 404 file-shaped paths.
  *
- * A prerendered document gets no location of its own. `public/blog/a-post/index.html`
+ * A route's document gets no location of its own. `public/blog/a-post/index.html`
  * would otherwise make `/blog/` a prefix, with a 404 for every post that has no
- * document. `location /` serves a route's finished document when one is on disk
+ * document. The fallback is a file like any other at the root, and it states the
+ * policy the routes repeat. `location /` serves a route's finished document when one is on disk
  * and sends the route to the application otherwise. app/snapshots.py writes every
  * document there, with the head for its URL, so nginx never serves the build's
  * unfinished copy.
@@ -76,12 +77,13 @@ function policy(artifactRoot) {
 
   /** @type {Array<{ path: string, fallback: boolean }>} */
   const documents = report.documents;
-  const prerendered = new Set(documents.filter((entry) => !entry.fallback).map((entry) => entry.path));
+  const routes = new Set(documents.filter((entry) => !entry.fallback).map((entry) => entry.path));
+  const fallback = documents.find((entry) => entry.fallback)?.path;
 
   /** @type {Map<string, { kind: 'prefix' | 'exact', cache: string }>} */
   const groups = new Map();
   for (const file of report.files) {
-    if (!file.path.startsWith('public/') || prerendered.has(file.path)) continue;
+    if (!file.path.startsWith('public/') || routes.has(file.path)) continue;
     const rest = file.path.slice('public/'.length);
     const slash = rest.indexOf('/');
     const kind = slash === -1 ? 'exact' : 'prefix';
@@ -107,9 +109,9 @@ function policy(artifactRoot) {
     return value;
   };
 
-  const document = groups.get('/index.html');
+  const document = fallback === undefined ? undefined : groups.get(fallback.slice('public'.length));
   if (document === undefined) {
-    throw new Error('nginx: the artifact has no public/index.html, so no document policy to state.');
+    throw new Error('nginx: the artifact names no fallback document, so no document policy to state.');
   }
 
   const keys = [...groups.keys()].sort();
@@ -144,7 +146,7 @@ function policy(artifactRoot) {
     '    # answered from it, with an ETag, so a repeat visit gets a 304. The',
     '    # application answers a route with none: a tag, a post not rendered yet, a',
     '    # page that does not exist. Every document gets the class the artifact gives',
-    '    # index.html.',
+    '    # its fallback, index.csr.html.',
     block('location = /', [
       `try_files ${FRONT_ROUTE}/index.html @app;`,
       `add_header Cache-Control "${header(document.cache)}";`,

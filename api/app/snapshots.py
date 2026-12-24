@@ -62,9 +62,10 @@ ENVIRONMENT = ("PATH", "HOME", "LANG", "TZ", "CHROME_PATH", "XDG_CONFIG_HOME", "
 # A path segment srl's build writes a document under. ADR-0144.
 SEGMENT = re.compile(r"[a-z0-9][a-z0-9._-]*")
 
-# The build's fallback document, at the root of its public tree. srl renders only
-# into a directory that holds the same bytes.
-FALLBACK = "index.html"
+# The build's fallback document, at the root of its public tree. It answers every URL
+# that has no document of its own, and srl renders only into a directory that holds
+# the same bytes. ADR-0158 in srl.
+FALLBACK = "index.csr.html"
 
 # srl's render record, under RENDER_ROOT. It names the build it describes, so a
 # deploy makes every route render once.

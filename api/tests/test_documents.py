@@ -42,7 +42,7 @@ def published(monkeypatch):
 def web_root(tmp_path, monkeypatch, published):
     root = (tmp_path / "served").resolve()
     root.mkdir()
-    (root / "index.html").write_text(FALLBACK, "utf-8")
+    (root / "index.csr.html").write_text(FALLBACK, "utf-8")
     monkeypatch.setattr(config, "WEB_ROOT", root)
     return root
 
@@ -52,7 +52,7 @@ def build(tmp_path, web_root):
     """A build's public tree, holding the same fallback as the served one."""
     root = (tmp_path / "build").resolve()
     root.mkdir()
-    (root / "index.html").write_text(FALLBACK, "utf-8")
+    (root / "index.csr.html").write_text(FALLBACK, "utf-8")
     return root
 
 
@@ -159,7 +159,7 @@ def test_withdrawing_removes_what_is_not_published(web_root, published):
     assert not (web_root / "blog" / "withdrawn").exists()
     assert (web_root / "blog" / "a-post" / "index.html").exists()
     assert (web_root / "blog" / "index.html").exists()
-    assert (web_root / "index.html").exists()
+    assert (web_root / "index.csr.html").exists()
     assert (web_root / "assets" / "entry.js").exists()
 
 
@@ -188,7 +188,7 @@ def test_a_deploy_removes_the_documents_its_build_does_not_have(build, web_root)
 
 
 def test_a_deploy_needs_the_static_tree_pushed_first(build, web_root):
-    (build / "index.html").write_text(FALLBACK.replace("santella.dev", "next build"), "utf-8")
+    (build / "index.csr.html").write_text(FALLBACK.replace("santella.dev", "next build"), "utf-8")
     _write(build, "/projects", _page(""))
 
     with pytest.raises(RuntimeError, match="another build"):
