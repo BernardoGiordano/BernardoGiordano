@@ -1,193 +1,103 @@
-<div class="mx-auto max-w-[1060px] px-5 sm:px-8">
-  <div class="lg:grid lg:grid-cols-[minmax(0,252px)_minmax(0,1fr)] lg:gap-14">
-    <!-- Pinned, not sticky-until-it-runs-out: the rail stays where it is and the
-         column on the right is the only thing that moves. `max-h` rather than
-         `h`, so it scrolls inside itself only when it is actually taller than the
-         window — which, outside edit mode, it is not.
+<a class="skip-link" href="#page" (click)="skip($event)">{{ t('site.skip') }}</a>
 
-         The padding and the negative margin that cancels it are one measurement:
-         `overflow-y` other than `visible` makes `overflow-x` a scroll container
-         too, and everything the rail can edit is drawn wider than the text it
-         sits on — `.edit-target`'s dashed box and `.edit-open`'s panel both reach
-         outwards with a negative margin. Without room inside the container that
-         box is cut off on the left and scrollable on the right. The padding gives
-         it that room, the negative margin spends it on the page gutter and the
-         grid gap, and the rail's own column stays exactly where it was, so
-         turning edit mode on moves nothing. -->
-    <aside class="no-scrollbar pt-9 lg:sticky lg:top-0 lg:-mx-4 lg:max-h-screen lg:overflow-y-auto lg:px-4 lg:pt-14 lg:pb-8">
-      <profile-card></profile-card>
-
-      <div *if="isEditing" class="mt-5">
-        <hr class="rule-tight mb-4" />
-        <edit-outlet [.view]="{ editor: 'LinksEditor' }"></edit-outlet>
-      </div>
-
-      <nav *else class="mt-5" [aria-label]="t('site.name')">
-        <hr class="rule-tight mb-4" />
-
-        <!-- Phone and tablet: icons only, in a row. The handle beside each one is
-             the rail's information and a masthead has no column for it. -->
-        <ul class="flex flex-wrap gap-1 lg:hidden">
-          <li *for="link of links; key: link.id">
-            <a
-              [href]="link.url"
-              target="_blank"
-              rel="me noopener noreferrer"
-              class="btn-icon border-transparent"
-              [title]="link.label"
-              [aria-label]="link.label"
-            >
-              <svg *if="isBrandIcon(link.kind)" viewBox="0 0 24 24" class="size-[17px]" fill="currentColor" aria-hidden="true">
-                <path [d]="icon(link.kind)"></path>
-              </svg>
-              <svg *else viewBox="0 0 24 24" class="size-[17px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path [d]="icon(link.kind)"></path>
-              </svg>
-            </a>
-          </li>
-        </ul>
-
-        <ul class="hidden lg:flex lg:flex-col lg:gap-2">
-          <li *for="link of links; key: link.id">
-            <a
-              [href]="link.url"
-              target="_blank"
-              rel="me noopener noreferrer"
-              class="group flex items-center gap-2.5 text-[13.5px] text-ink transition-colors hover:text-brand"
-              [title]="link.label"
-            >
-              <svg
-                *if="isBrandIcon(link.kind)"
-                viewBox="0 0 24 24"
-                class="size-[16px] shrink-0 text-ink/58 transition-colors group-hover:text-brand"
-                fill="currentColor"
-                aria-hidden="true"
-              >
-                <path [d]="icon(link.kind)"></path>
-              </svg>
-              <svg
-                *else
-                viewBox="0 0 24 24"
-                class="size-[16px] shrink-0 text-ink/58 transition-colors group-hover:text-brand"
-                fill="none"
-                stroke="currentColor"
-                stroke-width="1.8"
-                stroke-linecap="round"
-                stroke-linejoin="round"
-                aria-hidden="true"
-              >
-                <path [d]="icon(link.kind)"></path>
-              </svg>
-              <span class="truncate">{{ handle(link) }}</span>
-            </a>
-          </li>
-        </ul>
-      </nav>
-
-      <hr class="rule-tight mt-6 hidden lg:block" />
-
-      <div class="mt-4 flex flex-wrap items-center gap-1.5">
-        <button
-          type="button"
-          (click)="toggleTheme()"
-          [aria-label]="t('site.theme')"
-          [title]="t('site.theme')"
-          class="btn-icon"
-        >
-          <svg viewBox="0 0 24 24" class="size-[15px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path [d]="icon(themeIcon)"></path>
-          </svg>
-        </button>
-
-        <button
-          *if="profile?.email"
-          type="button"
-          (click)="copyEmail()"
-          [aria-label]="t('site.copyEmail')"
-          [title]="copied ? t('site.copied') : t('site.copyEmail')"
-          class="btn-icon"
-        >
-          <svg *if="copied" viewBox="0 0 24 24" class="size-[15px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path [d]="icon('check')"></path>
-          </svg>
-          <svg *else viewBox="0 0 24 24" class="size-[15px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path [d]="icon('mail')"></path>
-          </svg>
-        </button>
-
-        <a href="/feed.xml" data-router-ignore [aria-label]="t('site.feed')" [title]="t('site.feed')" class="btn-icon">
-          <svg viewBox="0 0 24 24" class="size-[15px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <path [d]="icon('rss')"></path>
-          </svg>
-        </a>
-      </div>
-
-      <p class="mt-6 hidden text-[10px] tracking-[0.14em] text-ink/40 uppercase lg:block">
-        <a href="https://github.com/BernardoGiordano/srl" target="_blank" rel="noopener noreferrer" class="hover:text-brand">
-          {{ t('site.builtWith') }}
-        </a>
-      </p>
-    </aside>
-
-    <div class="mt-10 min-w-0 pb-24 lg:mt-0 lg:pt-14">
-      <nav class="bar-pinned sticky top-0 z-10 -mx-5 flex gap-6 px-5 pt-3 sm:-mx-3.5 sm:gap-7 sm:px-3.5">
+<div class="shell">
+  <header class="top">
+    <div class="frame">
+      <nav class="tabs" [aria-label]="t('site.sections')">
+        <span
+          *if="block"
+          class="tabs-block"
+          [style.left.ch]="block?.left"
+          [style.width.ch]="block?.width"
+          aria-hidden="true"
+        ></span>
         <a
           *for="tab of tabs; key: tab.key"
           [href]="tab.path"
-          class="relative shrink-0 pb-2 text-[11.5px] tracking-[0.12em] uppercase transition-colors {{ tabClasses(tab.key) }}"
-          [aria-current]="activeTab === tab.key ? 'page' : ''"
+          [aria-current]="activeTab === tab.key ? 'page' : null"
+          [aria-keyshortcuts]="$index + 1"
+          >{{ t('nav.' + tab.key) }}</a
         >
-          {{ t('nav.' + tab.key) }}
-          <span *if="activeTab === tab.key" class="tab-mark"></span>
-        </a>
-
-        <!-- The far end of the bar: the two numbers the projects add up to, and
-             — for the one person who can sign in — the switch that turns the
-             page's handles on and the way back out. All three on the tab row
-             because that row is pinned: the edit switch used to be a band above
-             the page and a second copy at the foot of the rail, which meant
-             leaving edit mode was a scroll away from wherever you were. -->
-        <div *if="hasTotals || canEdit" class="ms-auto flex shrink-0 items-center gap-3 pb-1.5">
-          <span *if="hasTotals" class="hidden text-[12px] tabular-nums text-ink/52 sm:inline">
-            {{ totalsLine }}
-          </span>
-
-          <div *if="canEdit" class="flex items-center gap-1.5">
-            <button
-              type="button"
-              (click)="toggleEditing()"
-              [?disabled]="isEditLoading"
-              class="btn {{ isEditing ? 'btn-primary' : 'btn-quiet' }} px-2 py-1"
-              [aria-pressed]="isEditing ? 'true' : 'false'"
-              [title]="isEditing ? t('site.editOff') : t('site.edit')"
-            >
-              <svg viewBox="0 0 24 24" class="size-[13px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path [d]="icon(isEditing ? 'check' : 'pencil')"></path>
-              </svg>
-              <span class="hidden sm:inline">{{ isEditing ? t('site.editOff') : t('site.edit') }}</span>
-            </button>
-
-            <button
-              type="button"
-              (click)="signOut()"
-              class="btn-icon p-1.5"
-              [aria-label]="t('site.signOut')"
-              [title]="t('site.signOut')"
-            >
-              <svg viewBox="0 0 24 24" class="size-[13px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path [d]="icon('logOut')"></path>
-              </svg>
-            </button>
-          </div>
-        </div>
       </nav>
 
-      <!-- A page's data arrives inside its navigation, so a failed read leaves the
-           previous page on screen. This line says why the click did nothing. -->
-      <p *if="navigationFailed" class="pt-8 text-[13px] text-muted" role="alert">{{ t('site.navigationFailed') }}</p>
-      <p *if="editFailed" class="pt-8 text-[13px] text-muted" role="alert">{{ t('site.editFailed') }}</p>
+      <span class="path" aria-hidden="true">{{ path }}</span>
 
-      <x-route-outlet class="block pt-10"></x-route-outlet>
+      <a *if="activeTab !== 'projects'" class="whose word" href="/projects">{{ profile?.name ?? '' }}</a>
+
+      <div class="top-end">
+        <button
+          *if="canEdit"
+          type="button"
+          class="word"
+          (click)="toggleEditing()"
+          [?disabled]="isEditLoading"
+          [aria-pressed]="isEditing ? 'true' : 'false'"
+          aria-keyshortcuts="e"
+        >
+          {{ isEditing ? t('site.editing') : t('site.edit') | lower }}
+        </button>
+        <button *if="canEdit" type="button" class="word" (click)="signOut()">{{ t('site.signOut') | lower }}</button>
+
+        <!-- Both words are here, and the theme on screen hides its own. A prerendered
+             document does not know which theme it will be read in. -->
+        <button type="button" class="word" (click)="switchTheme()" aria-keyshortcuts="t">
+          <span class="if-dark" [title]="t('site.toLight')">{{ t('site.light') }}</span>
+          <span class="if-light" [title]="t('site.toDark')">{{ t('site.dark') }}</span>
+        </button>
+
+        <button
+          type="button"
+          class="key"
+          (click)="openKeys()"
+          [aria-label]="t('keys.open')"
+          [title]="t('keys.open')"
+          aria-keyshortcuts="?"
+        >
+          ?
+        </button>
+      </div>
     </div>
-  </div>
+  </header>
+
+  <main id="page" class="frame page" tabindex="-1">
+    <!-- A page's data arrives inside its navigation, so a failed read leaves the
+         previous page on screen. This line says why the click did nothing. -->
+    <p *if="navigationFailed" class="notice muted" role="alert">{{ t('site.navigationFailed') }}</p>
+    <p *if="editFailed" class="notice muted" role="alert">{{ t('site.editFailed') }}</p>
+
+    <x-route-outlet class="block"></x-route-outlet>
+  </main>
+
+  <footer class="frame">
+    <div class="foot">
+      <nav *if="activeTab !== 'projects'" [aria-label]="t('site.elsewhere')">
+        <site-links></site-links>
+      </nav>
+      <div class="foot-end">
+        <a href="/feed.xml" data-router-ignore>{{ t('site.feed') }}</a>
+        <a href="https://github.com/BernardoGiordano/srl" target="_blank" rel="noopener noreferrer">
+          {{ t('site.builtWith') }}
+        </a>
+      </div>
+    </div>
+  </footer>
 </div>
+
+<ui-dialog [.open]="keysOpen" label="{{ t('keys.title') }}" panel-class="panel" (close)="closeKeys()">
+  <div class="panel-head">
+    <h2 class="heading">{{ t('keys.title') }}</h2>
+    <button type="button" class="key" (click)="closeKeys()" [aria-label]="t('keys.close')">esc</button>
+  </div>
+
+  <dl class="keys-list">
+    <div *for="row of keys; key: row.does">
+      <dt><kbd *for="cap of row.caps; key: cap" class="key">{{ cap }}</kbd></dt>
+      <dd>{{ row.does }}</dd>
+    </div>
+  </dl>
+
+  <label class="edit-check mt-4">
+    <input type="checkbox" [.checked]="lettersOn" (change)="setLetters($event.target.checked)" />
+    {{ t('keys.letters') }}
+  </label>
+</ui-dialog>

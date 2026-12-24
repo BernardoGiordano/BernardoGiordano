@@ -1,17 +1,12 @@
-<!-- `edit-panel`, like every other editor on the site. This one form was a bare
-     grid on the page: no surface behind it, no padding round it, so the rail's
-     one form sat at a different inset from the five that open in the column. -->
 <form class="edit-panel" (submit)="submit($event)">
   <div class="edit-grid">
     <div>
       <span class="edit-label">{{ t('editor.avatar') }}</span>
       <div class="flex items-center gap-3">
-        <div class="portrait size-[56px] shrink-0 bg-surface-raised">
-          <img *if="avatarUrl" [src]="avatarUrl" alt="" class="size-full object-cover" />
-        </div>
+        <img *if="avatarUrl" [src]="avatarUrl" alt="" class="edit-thumb size-[56px]" />
         <div class="flex flex-wrap gap-2">
-          <button type="button" class="btn btn-quiet" (click)="openCropper()">{{ t('editor.replaceImage') }}</button>
-          <button *if="avatarUrl" type="button" class="btn btn-quiet" (click)="clearAvatar()">
+          <button type="button" class="btn" (click)="openCropper()">{{ t('editor.replaceImage') }}</button>
+          <button *if="avatarUrl" type="button" class="btn" (click)="clearAvatar()">
             {{ t('editor.removeImage') }}
           </button>
         </div>
@@ -106,7 +101,7 @@
     <button type="submit" class="btn btn-primary" [?disabled]="busy">
       {{ busy ? t('editor.saving') : t('site.save') }}
     </button>
-    <button type="button" class="btn btn-quiet" (click)="cancel()" [?disabled]="busy">{{ t('site.cancel') }}</button>
+    <button type="button" class="btn" data-cancel (click)="cancel()" [?disabled]="busy">{{ t('site.cancel') }}</button>
   </div>
 
   <avatar-cropper [.open]="cropping" (close)="closeCropper()" (cropped)="cropped($event)"></avatar-cropper>

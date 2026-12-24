@@ -1,0 +1,64 @@
+<section class="hero">
+  <div *if="profile?.avatarUrl" class="hero-portrait" aria-hidden="true">
+    <pixel-portrait *if="profile?.avatarPixels" [.pixels]="profile?.avatarPixels ?? null"></pixel-portrait>
+    <img *else class="portrait-plain" [src]="profile?.avatarUrl ?? ''" alt="" />
+  </div>
+
+  <div class="say">
+    <edit-outlet
+      *if="editing"
+      class="edit-open"
+      [.view]="{ editor: 'ProfileForm' }"
+      (saved)="close()"
+      (cancelled)="close()"
+    ></edit-outlet>
+
+    <div *else class="{{ canEdit ? 'edit-target' : '' }}">
+      <h1 class="hero-name">
+        <span *for="word of words; key: word" class="block">
+          {{ word }}<span *if="$last" class="caret" aria-hidden="true"></span>
+        </span>
+      </h1>
+
+      <p *if="profile?.headline" class="hero-line print" style="--i: 1">{{ profile?.headline ?? '' }}</p>
+
+      <dl class="hero-facts print" style="--i: 3">
+        <div *if="profile?.bio">
+          <dt>{{ t('profile.about') }}</dt>
+          <dd>{{ profile?.bio ?? '' }}</dd>
+        </div>
+        <div *if="profile?.current">
+          <dt>{{ t('profile.work') }}</dt>
+          <dd>{{ profile?.current ?? '' }}</dd>
+        </div>
+        <div *if="profile?.location">
+          <dt>{{ t('profile.place') }}</dt>
+          <dd>{{ profile?.location ?? '' }}</dd>
+        </div>
+        <!-- Kept in edit mode with nothing in it, or nobody would know it can be set. -->
+        <div *if="profile?.now || canEdit">
+          <dt>{{ t('profile.now') }}</dt>
+          <dd class="now">{{ profile?.now || t('profile.nowEmpty') }}</dd>
+        </div>
+        <div *if="profile?.available">
+          <dt>{{ t('profile.status') }}</dt>
+          <dd><span class="dot" aria-hidden="true"></span>{{ profile?.available ?? '' }}</dd>
+        </div>
+        <div *if="profile?.email">
+          <dt>{{ t('profile.mail') }}</dt>
+          <dd>
+            <button type="button" (click)="copyEmail()" [title]="t('site.copyEmail')">{{ profile?.email ?? '' }}</button>
+            <span class="muted" role="status">{{ copied ? t('site.copied') : '' }}</span>
+          </dd>
+        </div>
+      </dl>
+
+      <button *if="canEdit" type="button" class="btn mt-4" data-opener (click)="open()">{{ t('profile.edit') }}</button>
+    </div>
+
+    <edit-outlet *if="canEdit" class="edit-links" [.view]="{ editor: 'LinksEditor' }"></edit-outlet>
+    <nav *else class="print" style="--i: 5" [aria-label]="t('site.elsewhere')">
+      <site-links></site-links>
+    </nav>
+  </div>
+</section>

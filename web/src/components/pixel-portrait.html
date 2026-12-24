@@ -1,0 +1,3 @@
+<img *if="pixels" class="if-dark" [src]="pixels.dark" alt="" loading="lazy" />
+<img *if="pixels" class="if-light" [src]="pixels.light" alt="" loading="lazy" />
+<canvas [width]="pixels?.columns ?? 0" [height]="pixels?.rows ?? 0"></canvas>

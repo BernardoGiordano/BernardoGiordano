@@ -4,13 +4,14 @@ import {
   signal,
   inject,
   t,
-  resolvedTheme,
   bypassSecurityTrustResourceUrl,
 } from '@srljs/core';
 
 import { ART } from '../services/art-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
 import { EditOutlet } from '../components/edit-outlet.js';
+import { PixelCover } from '../components/pixel-cover.js';
+import { printPage } from '../entrance.js';
 import { monthAndYear } from '../format.js';
 import { failureKey } from '../forms.js';
 
@@ -20,16 +21,10 @@ import { failureKey } from '../forms.js';
 const BANDCAMP_ORIGIN = 'https://bandcamp.com';
 
 /**
- * The player's two colours, per theme. Bandcamp paints its own chrome, so a
- * white player on the dark theme is a lit rectangle in the middle of the page
- * unless these follow the palette. Both are `--ui-color-surface` and
- * `--ui-color-primary` for the theme, written out because a query string cannot
- * read a custom property.
+ * The player's link colour, `--ui-color-accent` of the light theme. The player is
+ * always asked for in white, and site.css blends it into the page in either theme.
  */
-const PLAYER_SKIN = {
-  light: { background: 'e7eaf7', link: '5d5294' },
-  dark: { background: '232532', link: '9184d9' },
-};
+const PLAYER_LINK = '5d5294';
 
 /**
  * The player's geometry, measured off the rendered player rather than guessed.
@@ -72,6 +67,10 @@ export class ArtPage extends SignalElement {
    */
   rows = signal([]);
 
+  onMount() {
+    printPage(this.lifetime);
+  }
+
   get canEdit() {
     return inject(EDIT_MODE).isOn;
   }
@@ -94,10 +93,6 @@ export class ArtPage extends SignalElement {
    * whether or not the row beside it does. `embedHeight` sizes the frame to
    * five rows in that case.
    *
-   * `transparent=true` lets the page's own ground show through the player rather
-   * than have it paint a rectangle a few values off the surface it sits on;
-   * `bgcol` stays as the value it falls back to.
-   *
    * The player is on the page rather than behind a button — a record you cannot
    * hear without a click first is a record nobody hears — and `loading="lazy"`
    * in the template is what keeps a page of them from opening every connection
@@ -107,9 +102,8 @@ export class ArtPage extends SignalElement {
    */
   embedUrl(work) {
     if (!/^\d+$/u.test(work.bandcampAlbumId)) return '';
-    const skin = resolvedTheme.value === 'dark' ? PLAYER_SKIN.dark : PLAYER_SKIN.light;
     const url = new URL(
-      `/EmbeddedPlayer/album=${work.bandcampAlbumId}/size=large/bgcol=${skin.background}/linkcol=${skin.link}/tracklist=true/artwork=none/transparent=true/`,
+      `/EmbeddedPlayer/album=${work.bandcampAlbumId}/size=large/bgcol=ffffff/linkcol=${PLAYER_LINK}/tracklist=true/artwork=none/`,
       BANDCAMP_ORIGIN,
     );
     return bypassSecurityTrustResourceUrl(url.href);
@@ -135,42 +129,22 @@ export class ArtPage extends SignalElement {
   }
 
   /**
-   * The kicker over the title: what the thing is and when it came out, which is
-   * the pair a record shop's divider card carries.
+   * What the thing is and when it came out, over its title.
    *
    * @param {ArtWork} work
    */
-  kindLine(work) {
-    const parts = [work.kind, work.releasedOn === '' ? '' : monthAndYear(work.releasedOn)];
-    return parts.filter((part) => part !== '').join(' \u00b7 ');
+  kindFacts(work) {
+    const kind = work.kind.charAt(0).toUpperCase() + work.kind.slice(1);
+    return [kind, monthAndYear(work.releasedOn)].filter((fact) => fact !== '');
   }
 
   /**
-   * The line under the title: who made it, who put it out, and the number on the
-   * spine. One line rather than a definition list — three facts do not need
-   * three rows and a column of labels.
+   * Who made it, who put it out, and the number on the spine.
    *
    * @param {ArtWork} work
    */
-  creditLine(work) {
-    return [work.subtitle, work.label, work.catalogNumber].filter((part) => part !== '').join(' \u00b7 ');
-  }
-
-  /** A book stands up; a record is square. @param {ArtWork} work */
-  isPortrait(work) {
-    return /book|libro|novel/iu.test(work.kind);
-  }
-
-  /**
-   * The first link is the one to press and the rest are quiet: on a release
-   * page every link goes somewhere useful, and two filled buttons side by side
-   * say neither is the answer.
-   *
-   * @param {ArtWork} work
-   * @param {{ url: string }} link
-   */
-  isPrimaryLink(work, link) {
-    return work.links[0]?.url === link.url;
+  creditFacts(work) {
+    return [work.subtitle, work.label, work.catalogNumber].filter((fact) => fact !== '');
   }
 
   /** @param {ArtWork} work */
@@ -228,5 +202,5 @@ await defineComponent({
   tag: 'art-page',
   element: ArtPage,
   module: import.meta.url,
-  uses: [EditOutlet],
+  uses: [EditOutlet, PixelCover],
 });

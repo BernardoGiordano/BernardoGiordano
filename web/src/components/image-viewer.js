@@ -3,7 +3,7 @@
  *
  * A post's images are drawn inside a box of the page's proportions — whole
  * rather than cropped, which is what `md-body` builds — and a box 420px tall in
- * a 64ch column is a thumbnail of a photograph that was uploaded at three
+ * the column is a thumbnail of a photograph that was uploaded at three
  * widths. This is the other half of that: the picture at the size of the window,
  * with everything else turned down rather than replaced.
  *

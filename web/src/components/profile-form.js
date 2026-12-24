@@ -25,7 +25,8 @@ export class ProfileForm extends EditorElement {
   form = buildForm(null);
 
   onMount() {
-    // The profile arrives with the rail's one request, which may land after this
+    super.onMount();
+    // The profile arrives with the shell's one request, which may land after this
     // form is on screen; `willUpdate` is where it gets picked up.
     this.#adopt();
   }

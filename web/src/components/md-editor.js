@@ -108,13 +108,6 @@ export class MdEditor extends SignalElement {
     return this.busy.value ? t('editor.uploading') : t('editor.insertImage');
   }
 
-  /** @param {boolean} preview */
-  tabClasses(preview) {
-    return this.previewing.value === preview
-      ? 'border-brand text-ink'
-      : 'border-transparent text-muted hover:text-ink';
-  }
-
   /* ── Behaviour ──────────────────────────────────────────────────────────── */
 
   /**

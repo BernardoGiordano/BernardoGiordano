@@ -12,12 +12,14 @@ import {
 } from '@srljs/core';
 
 import { BffCookieTokenStore } from './auth/bff-cookie-store.js';
+import { noteFirstPrint } from './entrance.js';
 import { registerAppTemplateGlobals } from './template-globals.js';
 import { ART, ArtService } from './services/art-service.js';
 import { BLOG, BlogService } from './services/blog-service.js';
 import { CONTENT, ContentService } from './services/content-service.js';
 import { CV, CvService } from './services/cv-service.js';
 import { EDIT_MODE, EditMode } from './services/edit-mode.js';
+import { KEYBOARD, Keyboard } from './services/keyboard.js';
 import { MEDIA, MediaService } from './services/media-service.js';
 import { PROJECTS, ProjectsService } from './services/projects-service.js';
 import { VISITS, VisitsService } from './services/visits-service.js';
@@ -40,6 +42,7 @@ await startApplication({
   configure: () => {
     configureTheme({ defaultTheme: 'system' });
     registerAppTemplateGlobals();
+    noteFirstPrint();
   },
 
   providers: (manifest) => {
@@ -61,10 +64,11 @@ await startApplication({
     provide(VISITS, () => new VisitsService(inject(API_CLIENT)));
     provide(MEDIA, () => new MediaService(inject(AUTH_SESSION)));
     provide(EDIT_MODE, () => new EditMode(inject(AUTH_SESSION)));
+    provide(KEYBOARD, () => new Keyboard(inject(EDIT_MODE)));
   },
 
   /* Before the first route resolves, so a reload on /blog/<slug> does not paint
-     the signed-out rail and then swap in the edit controls. */
+     the signed-out bar and then swap in the edit controls. */
   ready: () => inject(AUTH_SESSION).init(),
 
   root: { load: () => import('./app-root.js').then((m) => m.AppRoot) },

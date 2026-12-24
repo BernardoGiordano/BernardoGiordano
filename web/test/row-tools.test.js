@@ -92,4 +92,50 @@ describe('row-tools', () => {
     assert.ok(tools.confirming.value, 'so the question is still up');
     assert.equal(clock.pending, 1, 'and its disarm is still waiting');
   });
+
+  it('does not confirm a delete while the key that armed it is held', async () => {
+    const tools = await rowTools();
+    const button = /** @type {HTMLButtonElement} */ (tools.querySelector('[data-does="remove"]'));
+    const held = new KeyboardEvent('keydown', { key: 'Enter', repeat: true, bubbles: true, cancelable: true });
+    button.dispatchEvent(held);
+    assert.ok(held.defaultPrevented, 'so the browser sends no click');
+
+    tools.pressDelete();
+    button.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true, cancelable: true }));
+    assert.notOk(tools.confirming.value, 'and Escape takes the question back');
+  });
+
+  it('keeps the focus when the question is taken back', async () => {
+    const tools = await rowTools();
+    tools.pressDelete();
+    await settled(tools);
+
+    const cancel = /** @type {HTMLButtonElement} */ (tools.querySelector('[data-does="remove"] ~ button'));
+    cancel.focus();
+    cancel.click();
+    await settled(tools);
+    assert.equal(/** @type {HTMLElement} */ (document.activeElement).dataset.does, 'remove');
+  });
+
+  it('gives the focus back once a move is written', async () => {
+    const tools = await rowTools();
+    tools.canUp = true;
+    tools.canDown = true;
+    await settled(tools);
+
+    const down = /** @type {HTMLButtonElement} */ (tools.querySelector('[data-does="move-down"]'));
+    down.focus();
+    down.click();
+    tools.busy = true;
+    await settled(tools);
+
+    tools.canDown = false;
+    tools.busy = false;
+    await settled(tools);
+    assert.equal(
+      /** @type {HTMLElement} */ (document.activeElement).dataset.does,
+      'move-up',
+      'the last row can only go up',
+    );
+  });
 });

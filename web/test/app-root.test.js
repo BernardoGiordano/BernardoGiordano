@@ -48,7 +48,7 @@ describe('app-root', () => {
     const element = /** @type {AppRoot} */ (mount('<app-root></app-root>'));
     await settled(element);
 
-    assert.ok(element.querySelector('main'), 'the outlet attachRouter queries for');
+    assert.ok(element.querySelector('[data-outlet]'), 'the outlet attachRouter queries for');
     assert.equal(element.querySelectorAll('.build-notice').length, 0, 'no banner before a release moves');
   });
 

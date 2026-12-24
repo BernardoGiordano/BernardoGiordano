@@ -1,30 +1,40 @@
+<site-hero></site-hero>
+
 <section>
-  <div *if="canEdit" class="mb-6 flex items-center gap-3">
-    <button *if="!isCreating" type="button" class="btn btn-quiet" (click)="openNew()">
-      + {{ t('projects.addProject') }}
-    </button>
+  <div class="section-head print" style="--i: 6">
+    <h2 class="heading">{{ t('projects.title') }}</h2>
+    <p *if="totals" class="totals">
+      <span *if="totals?.repos">{{ t('projects.repositories', { count: totals?.repos ?? 0 }) }}</span>
+      <span *if="totals?.stars" class="metric">
+        <svg viewBox="0 0 24 24" class="mark mark-star" fill="currentColor" aria-hidden="true">
+          <path [d]="icon('star')"></path>
+        </svg>
+        <span>{{ whole(totals?.stars) }}<span class="sr-only"> {{ t('projects.totalStars') }}</span></span>
+      </span>
+      <span *if="totals?.downloads" class="metric">
+        <svg viewBox="0 0 24 24" class="mark mark-download" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path [d]="icon('download')"></path>
+        </svg>
+        <span>{{ whole(totals?.downloads) }}<span class="sr-only"> {{ t('projects.totalDownloads') }}</span></span>
+      </span>
+    </p>
+  </div>
+
+  <div *if="canEdit" class="edit-bar">
+    <button *if="!isCreating" type="button" class="btn" data-opener (click)="openNew()">+ {{ t('projects.addProject') }}</button>
     <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>
   </div>
 
   <edit-outlet
     *if="isCreating"
-    class="edit-open mb-8"
+    class="edit-open"
     [.view]="{ editor: 'ProjectEditor' }"
     (saved)="close()"
     (cancelled)="close()"
   ></edit-outlet>
 
-  <!-- No cards, no borders, no grid. A title at 25px and one muted line of
-       facts under the description: the type is the whole layout, and the fading
-       rule between two rows is the only graphic on the page. -->
-  <!-- `card-link row` is off in edit mode on purpose. `.card-link` grows a
-       transparent anchor over the whole row, which in edit mode meant the dashed
-       box — the thing that says "click me to edit" — opened GitHub instead; and
-       `.row`'s hover wash under the box's own hover was two washes answering one
-       pointer. The row padding drops by the box's inset so the list does not
-       reflow when the handles appear. -->
-  <ul class="rule-list flex flex-col">
-    <li *for="project of rows; key: project.id" class="{{ canEdit ? 'py-4' : 'card-link row py-7' }}">
+  <ul>
+    <li *for="project of rows; key: project.id">
       <edit-outlet
         *if="isEditing(project)"
         class="edit-open"
@@ -33,137 +43,106 @@
         (cancelled)="close()"
       ></edit-outlet>
 
-      <div *else class="{{ canEdit ? 'edit-target' : '' }}">
-        <div class="min-w-0">
-          <div class="flex flex-wrap items-baseline gap-x-3 gap-y-2">
-            <!-- Mono, because the name of a project is the name of a
-                 repository: the chips under it are already set in that face,
-                 and the one thing on the row that is a proper noun of the
-                 command line should not be the one thing set as prose. -->
-            <h2 class="display-mono text-[19px] text-ink sm:text-[22px]">
-              <!-- `.card-target` is what makes the whole row clickable: the
-                   anchor grows a transparent layer over it, so the pointer is
-                   a pointer everywhere and the click lands here. -->
-              <a
-                *if="cardUrl(project)"
-                [href]="cardUrl(project)"
-                target="_blank"
-                rel="noopener noreferrer"
-                class="card-target transition-colors hover:text-brand"
-              >
-                {{ project.name }}
-              </a>
-              <span *else>{{ project.name }}</span>
-            </h2>
+      <!-- The row is one link in the reading view. In edit mode its box says "edit me",
+           so only the name opens the project. -->
+      <div
+        *else
+        class="item project print {{ canEdit ? 'edit-target' : cardUrl(project) ? 'item-cover' : '' }}"
+        [data-item]="project.name"
+        [style.--i]="$index + 7"
+      >
+        <span class="project-number" aria-hidden="true">{{ $index + 1 }}</span>
 
-            <!-- Only a status worth reading: every row is active until it says
-                 otherwise, and a label on all four of them is a column of noise
-                 rather than a fact about any one. -->
-            <span
-              *if="project.status !== 'active'"
-              class="text-[11px] tracking-[0.1em] uppercase {{ statusClasses(project) }}"
-            >
-              {{ statusLabel(project) }}
-            </span>
-
-            <!-- One right-aligned group, and in edit mode the only one. The
-                 star button is gone from here: what it invited is now the chip
-                 that carries the count, in the line below with the other facts
-                 GitHub reported. A filled button at the end of every row was
-                 the loudest element on the page for an action almost nobody
-                 takes, and the count beside it was the least legible part of
-                 it. -->
-            <div *if="canEdit" class="edit-tools ms-auto">
-              <button
-                *if="project.repo"
-                type="button"
-                class="btn-icon"
-                (click)="refresh(project)"
-                [?disabled]="isBusy(project)"
-                [aria-label]="t('projects.refreshStats')"
-                [title]="t('projects.refreshStats')"
-              >
-                <svg viewBox="0 0 24 24" class="size-[13px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path [d]="icon('refreshCw')"></path>
-                </svg>
-              </button>
-
-              <edit-outlet
-                [.view]="{ editor: 'RowTools', canUp: canMoveUp(project), canDown: canMoveDown(project), busy: isBusy(project) }"
-                (edit)="open(project)"
-                (move-up)="move(project, -1)"
-                (move-down)="move(project, 1)"
-                (remove)="discard(project)"
-              ></edit-outlet>
-            </div>
-          </div>
-
-          <p class="mt-2.5 max-w-[41.64em] text-[14px] leading-relaxed text-ink/72 text-pretty">
-            {{ project.description }}
-          </p>
-
-          <!-- Chips, not a sentence. The line this replaces was platforms, an
-               em dash and what GitHub reported, held together by middots — one
-               string built in JavaScript because the separators depended on
-               which parts existed. A chip needs no separator, so the facts are
-               facts again: the plain ones as they were authored, the counted
-               ones in the mono face with tabular figures and one small coloured
-               mark each, which is the whole difference between a number worth
-               reading and a label worth reading.
-
-               The star chip is the exception twice over: its mark is filled
-               rather than stroked, because a hollow star means "not starred",
-               and it is a link. The invitation used to be a button at the top
-               of the row; it is now the count itself, and it grows under the
-               pointer to say so. -->
-          <div class="mt-3 flex flex-wrap items-center gap-1.5">
-            <span *for="tag of tags(project); key: tag" class="chip chip-mono">{{ tag }}</span>
-
+        <div class="item-lead">
+          <h3 class="item-title">
             <a
-              *if="starCount(project)"
-              [href]="repoUrl(project)"
+              *if="cardUrl(project)"
+              class="item-target"
+              [href]="cardUrl(project)"
               target="_blank"
               rel="noopener noreferrer"
-              class="chip chip-mono chip-cta"
-              [title]="starLabel(project)"
-              [aria-label]="starLabel(project)"
+              ><span class="item-name">{{ project.name }}</span></a
             >
-              <svg viewBox="0 0 24 24" class="chip-mark mark-stars" fill="currentColor" aria-hidden="true">
-                <path [d]="icon('star')"></path>
-              </svg>
-              {{ starCount(project) }}
-            </a>
+            <span *else class="item-name">{{ project.name }}</span>
+          </h3>
+          <p class="muted">
+            <span *if="project.platforms.length" class="platforms">{{ project.platforms.join(' ') }}</span>
+            {{ kindLine(project) }}
+          </p>
+        </div>
 
-            <span
-              *for="metric of metrics(project); key: metric.key"
-              class="chip chip-mono"
-              [title]="metric.label"
-            >
-              <svg viewBox="0 0 24 24" class="chip-mark {{ metric.mark }}" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path [d]="icon(metric.icon)"></path>
-              </svg>
-              {{ metric.text }}
-            </span>
-          </div>
+        <p class="project-text">{{ project.description }}</p>
+
+        <div class="project-numbers">
+          <a
+            *if="starCount(project)"
+            class="metric"
+            [href]="repoUrl(project)"
+            target="_blank"
+            rel="noopener noreferrer"
+            [title]="starLabel(project)"
+            [aria-label]="starLabel(project)"
+          >
+            <svg viewBox="0 0 24 24" class="mark mark-star" fill="currentColor" aria-hidden="true">
+              <path [d]="icon('star')"></path>
+            </svg>
+            {{ starCount(project) }}
+          </a>
+          <span *else class="none" aria-hidden="true">-</span>
+
+          <span *if="downloadCount(project)" class="metric" [title]="downloadsLabel(project)">
+            <svg viewBox="0 0 24 24" class="mark mark-download" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path [d]="icon('download')"></path>
+            </svg>
+            <span>{{ downloadCount(project) }}<span class="sr-only"> {{ t('projects.totalDownloads') }}</span></span>
+          </span>
+          <span *else class="none" aria-hidden="true">-</span>
+
+          <span *if="project.stats?.forks" class="metric">
+            <svg viewBox="0 0 24 24" class="mark mark-fork" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path [d]="icon('gitFork')"></path>
+            </svg>
+            <span>{{ compact(project.stats?.forks) }}<span class="sr-only"> {{ t('projects.totalForks') }}</span></span>
+          </span>
+          <span *else class="none" aria-hidden="true">-</span>
+
+          <span *if="project.stats?.lastReleaseAt" class="project-release">
+            {{ project.stats?.lastReleaseTag ?? '' }} <i>{{ ago(project.stats?.lastReleaseAt) }}</i>
+          </span>
+        </div>
+
+        <p class="project-year">{{ firstYear(project) }}<span>{{ licence(project) }}</span></p>
+
+        <div *if="canEdit" class="edit-tools">
+          <button
+            *if="project.repo"
+            type="button"
+            class="btn-icon"
+            (click)="refresh(project)"
+            [?disabled]="isBusy(project)"
+            [aria-label]="t('projects.refreshStats')"
+            [title]="t('projects.refreshStats')"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path [d]="icon('refreshCw')"></path>
+            </svg>
+          </button>
+
+          <edit-outlet
+            [.view]="{ editor: 'RowTools', name: project.name, canUp: canMoveUp(project), canDown: canMoveDown(project), busy: isBusy(project) }"
+            (edit)="open(project)"
+            (move-up)="move(project, -1)"
+            (move-down)="move(project, 1)"
+            (remove)="discard(project)"
+          ></edit-outlet>
         </div>
       </div>
     </li>
   </ul>
 
-  <div *if="rows.length && githubUrl" class="mt-8">
-    <hr class="grad-rule mb-5" />
-    <a
-      [href]="githubUrl"
-      target="_blank"
-      rel="noopener noreferrer"
-      class="inline-flex items-center gap-1.5 text-[12.5px] text-ink/58 transition-colors hover:text-brand"
-    >
-      {{ t('projects.more') }}
-      <svg viewBox="0 0 24 24" class="size-[13px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-        <path [d]="icon('arrowUpRight')"></path>
-      </svg>
-    </a>
-  </div>
+  <p *if="rows.length && githubUrl" class="tail">
+    <a [href]="githubUrl" target="_blank" rel="noopener noreferrer">{{ t('projects.more') }}</a>
+  </p>
 
-  <p *if="!rows.length" class="py-6 text-[13px] text-muted">{{ t('projects.empty') }}</p>
+  <p *if="!rows.length" class="muted">{{ t('projects.empty') }}</p>
 </section>

@@ -11,10 +11,7 @@ import { failureKey, moved } from '../forms.js';
 /** No row has this id, so it is the one that means "the row being added". */
 const NEW_ROW = 0;
 
-/**
- * The rail's links, edited in the rail: one row's form open at a time, which is
- * what keeps this inside a 232-pixel column.
- */
+/** The site's links, edited in the place the home page lists them, one form at a time. */
 export class LinksEditor extends SignalElement {
   editing = signal(-1);
   busyId = signal(-1);
@@ -29,8 +26,7 @@ export class LinksEditor extends SignalElement {
   }
 
   /**
-   * The same handle the rail shows, so editing a link's address is edited
-   * against what the reader sees rather than against its label.
+   * The account a link goes to, which tells two links to one network apart.
    *
    * @param {SiteLink} link
    */

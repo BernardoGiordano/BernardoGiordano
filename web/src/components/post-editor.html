@@ -21,7 +21,7 @@
       hint-class="edit-hint"
       [.field]="form.fields.slug"
     >
-      <input class="edit-input font-mono text-[12.5px]" (input)="slugTyped()" />
+      <input class="edit-input" (input)="slugTyped()" />
     </ui-field>
 
     <ui-field
@@ -110,6 +110,6 @@
     <button type="submit" class="btn btn-primary" [?disabled]="busy">
       {{ busy ? t('editor.saving') : t('site.save') }}
     </button>
-    <button type="button" class="btn btn-quiet" (click)="cancel()" [?disabled]="busy">{{ t('site.cancel') }}</button>
+    <button type="button" class="btn" data-cancel (click)="cancel()" [?disabled]="busy">{{ t('site.cancel') }}</button>
   </div>
 </form>

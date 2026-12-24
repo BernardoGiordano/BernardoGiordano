@@ -20,9 +20,8 @@ export const CONTENT = token('ContentService');
  */
 
 /**
- * The shell's data. One request, because the shell is one thing: a profile, the
- * links under it and the two totals in the tab bar are on every page and none of
- * them is ever rendered without the others.
+ * The shell's data in one request: the profile and the links are on every page, and the
+ * totals travel with them so that no page adds up a list to print a number.
  */
 export class ContentService {
   #client;

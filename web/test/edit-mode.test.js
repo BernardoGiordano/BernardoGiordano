@@ -183,7 +183,7 @@ describe('a page in edit mode', () => {
     provide(EDIT_MODE, () => mode);
     provide(PROJECTS, () => projects);
     provide(CONTENT, () => /** @type {import('../src/services/content-service.js').ContentService} */ (
-      /** @type {unknown} */ ({ links: signal([]) })
+      /** @type {unknown} */ ({ links: signal([]), profile: signal(null), totals: signal(null) })
     ));
     await mode.toggle();
   });

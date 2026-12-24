@@ -1,0 +1,22 @@
+<ul class="links">
+  <li *for="link of links; key: link.id">
+    <a [href]="link.url" target="_blank" rel="me noopener noreferrer" [title]="handle(link)">
+      <svg *if="isBrandIcon(link.kind)" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+        <path [d]="icon(link.kind)"></path>
+      </svg>
+      <svg
+        *else
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+        aria-hidden="true"
+      >
+        <path [d]="icon(link.kind)"></path>
+      </svg>
+      <span>{{ name(link) }}</span>
+    </a>
+  </li>
+</ul>

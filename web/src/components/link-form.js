@@ -6,7 +6,7 @@ import { CONTENT } from '../services/content-service.js';
 
 /** @import { SiteLink } from '../services/types.js' */
 
-/** One rail link. Its own component so the row form and the add form are one form. */
+/** One link to another site. Its own component so the row form and the add form are one form. */
 export class LinkForm extends EditorElement {
   static properties = {
     record: { attribute: false },

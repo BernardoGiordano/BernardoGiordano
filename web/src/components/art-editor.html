@@ -150,13 +150,13 @@
           [aria-label]="t('editor.removeRow')"
           [title]="t('editor.removeRow')"
         >
-          <svg viewBox="0 0 24 24" class="size-[13px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
             <path [d]="icon('x')"></path>
           </svg>
         </button>
       </div>
 
-      <button type="button" class="btn btn-quiet justify-self-start" (click)="addLink()">
+      <button type="button" class="btn justify-self-start" (click)="addLink()">
         + {{ t('editor.addLink') }}
       </button>
     </div>
@@ -169,7 +169,7 @@
     <button type="submit" class="btn btn-primary" [?disabled]="busy">
       {{ busy ? t('editor.saving') : t('site.save') }}
     </button>
-    <button type="button" class="btn btn-quiet" (click)="cancel()" [?disabled]="busy">
+    <button type="button" class="btn" data-cancel (click)="cancel()" [?disabled]="busy">
       {{ t('site.cancel') }}
     </button>
   </div>

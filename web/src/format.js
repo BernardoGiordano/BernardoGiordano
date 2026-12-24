@@ -31,20 +31,7 @@ export function monthAndYear(iso) {
 }
 
 /**
- * @param {string | null | undefined} iso
- * @returns {string}
- */
-export function fullDate(iso) {
-  if (iso === null || iso === undefined || iso === '') return '';
-  const value = new Date(iso);
-  if (Number.isNaN(value.getTime())) return '';
-  return value.toLocaleDateString(locale.value, { day: 'numeric', month: 'long', year: 'numeric' });
-}
-
-/**
- * The index's date, in the margin beside a title. The month is abbreviated
- * because that column is 104px wide and "28 September 2024" is two lines in it,
- * where the post's own byline has the whole measure and spells it out.
+ * A post's date, with the month abbreviated so the line of facts it opens stays short.
  *
  * @param {string | null | undefined} iso
  * @returns {string}
@@ -68,6 +55,58 @@ export function compactNumber(value) {
 }
 
 /**
+ * A count in full, for the one place the exact figure is the point.
+ *
+ * @param {number | null | undefined} value
+ * @returns {string}
+ */
+export function wholeNumber(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) return '';
+  return new Intl.NumberFormat(locale.value).format(value);
+}
+
+/**
+ * A title whose hyphenated words stay on one line. A word joiner after the hyphen
+ * takes away the place to break, and draws nothing.
+ *
+ * @param {string} title
+ * @returns {string}
+ */
+export function unbroken(title) {
+  return title.replace(/(?<=\p{L})-(?=\p{L})/gu, '-\u2060');
+}
+
+/**
+ * The networks a link's `kind` can name, as they write themselves.
+ *
+ * @type {ReadonlyMap<string, string>}
+ */
+const NETWORKS = new Map([
+  ['applemusic', 'Apple Music'],
+  ['bandcamp', 'Bandcamp'],
+  ['discogs', 'Discogs'],
+  ['github', 'GitHub'],
+  ['goodreads', 'Goodreads'],
+  ['instagram', 'Instagram'],
+  ['linkedin', 'LinkedIn'],
+  ['paypal', 'PayPal'],
+  ['soundcloud', 'SoundCloud'],
+  ['spotify', 'Spotify'],
+  ['vinted', 'Vinted'],
+  ['youtube', 'YouTube'],
+]);
+
+/**
+ * What a link is called on the page: its network, or its own label for a kind that
+ * names none.
+ *
+ * @param {{ kind: string, label: string }} link
+ */
+export function networkName(link) {
+  return NETWORKS.get(link.kind.toLowerCase()) ?? link.label;
+}
+
+/**
  * Hosts where the account name is a subdomain rather than a path.
  */
 const VANITY_SUBDOMAIN = /^([\w-]+)\.(bandcamp\.com|tumblr\.com|substack\.com|itch\.io)$/u;
@@ -85,10 +124,9 @@ const SECTIONED_HOSTS = new Set(['linkedin.com', 'github.com', 'gitlab.com', 'co
  * The handle a link points at — `in/bernardogiordano`, `@bernardogiordano`,
  * `kintsukuroi` — or '' when the address does not name one.
  *
- * The rail used to list the networks themselves, which is five rows saying what
- * the icon beside each of them already said. The account name is the part a
- * reader has any use for, and it is in the URL for most of them, so it does not
- * need a column in the database to be shown.
+ * The page names the network, so the account is the link's tooltip, and what the
+ * links editor lists. It is in the URL for most of them, so it does not need a
+ * column in the database.
  *
  * '' rather than a guess when the address is a numeric id or a search page:
  * every caller falls back to the link's own label, which is what a hand-written

@@ -1,0 +1,21 @@
+<div
+  *if="pixels"
+  class="cover {{ flip ? 'cover-flip' : '' }}"
+  [style.--columns]="pixels.columns"
+  [style.--rows]="pixels.rows"
+  [style.--spill]="pixels.spill"
+>
+  <img class="cover-pixels" [src]="pixels.url" alt="" [loading]="loading" />
+  <img
+    class="cover-whole {{ pixels.ground ? 'cover-padded' : '' }}"
+    [style.background-color]="pixels.ground"
+    [src]="src"
+    [srcset]="srcset || null"
+    [sizes]="sizes"
+    [alt]="alt"
+    loading="lazy"
+    decoding="async"
+  />
+</div>
+
+<img *else class="cover-plain" [src]="src" [srcset]="srcset || null" [sizes]="sizes" [alt]="alt" [loading]="loading" />

@@ -1,141 +1,86 @@
-<section>
-  <div *if="canEdit" class="mb-6 flex items-center gap-3">
-    <button *if="!isCreating" type="button" class="btn btn-quiet" (click)="openNew()">
-      + {{ t('art.addWork') }}
-    </button>
-    <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>
-  </div>
+<h1 class="sr-only">{{ t('art.title') }}</h1>
 
-  <edit-outlet
-    *if="isCreating"
-    class="edit-open mb-8"
-    [.view]="{ editor: 'ArtEditor' }"
-    (saved)="close()"
-    (cancelled)="close()"
-  ></edit-outlet>
+<div *if="canEdit" class="edit-bar">
+  <button *if="!isCreating" type="button" class="btn" data-opener (click)="openNew()">+ {{ t('art.addWork') }}</button>
+  <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>
+</div>
 
-  <!-- One long scroll, a block per release: the cover and what you can do with
-       it on the left, everything the record says on the right. A book takes the
-       same block with a portrait cover and a blurb where the player goes. -->
-  <ul class="rule-list flex flex-col">
-    <li *for="work of rows; key: work.id" class="{{ canEdit ? 'py-7 first:pt-0' : 'py-10 first:pt-0' }}">
-      <edit-outlet
-        *if="isEditing(work)"
-        class="edit-open"
-        [.view]="{ editor: 'ArtEditor', record: work }"
-        (saved)="close()"
-        (cancelled)="close()"
-      ></edit-outlet>
+<edit-outlet
+  *if="isCreating"
+  class="edit-open"
+  [.view]="{ editor: 'ArtEditor' }"
+  (saved)="close()"
+  (cancelled)="close()"
+></edit-outlet>
 
-      <div *else class="flex flex-col gap-6 sm:flex-row sm:gap-7 {{ canEdit ? 'edit-target' : '' }}">
-        <!-- The cover column exists when there is a cover. A record with none
-             would otherwise leave a 220px hole beside its own title, so its
-             links move under the credit line instead. -->
-        <div *if="work.coverUrl" class="w-full shrink-0 sm:w-[220px]">
-          <!-- No fixed aspect box: a book's cover is not a record's, and
-               neither is cropped to fit a shape it was never drawn for. The
-               width is what's fixed; the height follows the image. -->
-          <div class="release-frame {{ isPortrait(work) ? 'w-[164px]' : 'w-full sm:w-[220px]' }}">
-            <img
-              [src]="work.coverUrl"
-              [srcset]="work.coverSrcset || null"
-              [sizes]="isPortrait(work) ? '164px' : '(min-width: 640px) 220px, calc(100vw - 40px)'"
-              [alt]="work.title"
-              [width]="isPortrait(work) ? 164 : 440"
-              [height]="isPortrait(work) ? 220 : 440"
-              loading="lazy"
-              class="block w-full h-auto"
-            />
-          </div>
+<ul>
+  <li *for="work of rows; key: work.id">
+    <edit-outlet
+      *if="isEditing(work)"
+      class="edit-open"
+      [.view]="{ editor: 'ArtEditor', record: work }"
+      (saved)="close()"
+      (cancelled)="close()"
+    ></edit-outlet>
 
-          <!-- The links are the actions here, so they are buttons under the
-               cover rather than a row of icons at the foot of the block. The
-               first is the one to press; the rest are quiet. -->
-          <div *if="work.links.length" class="mt-4 flex flex-col gap-1.5 {{ isPortrait(work) ? 'w-[164px]' : '' }}">
-            <a
-              *for="link of work.links; key: link.url"
-              [href]="link.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn w-full {{ isPrimaryLink(work, link) ? 'btn-primary' : 'btn-quiet' }}"
-            >
-              {{ link.label }}
-              <svg viewBox="0 0 24 24" class="size-[13px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path [d]="icon('arrowUpRight')"></path>
-              </svg>
-            </a>
-          </div>
-        </div>
+    <div
+      *else
+      class="item work {{ canEdit ? 'edit-target' : '' }} {{ work.coverUrl ? '' : 'work-bare' }}"
+      [data-item]="work.title"
+    >
+      <pixel-cover
+        *if="work.coverUrl"
+        [.pixels]="work.coverPixels ?? null"
+        [.src]="work.coverUrl"
+        [.srcset]="work.coverSrcset"
+        [.alt]="t('art.cover', { title: work.title })"
+        [.eager]="$first"
+      ></pixel-cover>
 
-        <div class="min-w-0 flex-1">
-          <div class="flex items-start justify-between gap-4">
-            <div class="min-w-0">
-              <p class="eyebrow">{{ kindLine(work) }}</p>
-              <h2 class="display mt-2 text-[26px] text-ink sm:text-[32px]">{{ work.title }}</h2>
-              <p *if="creditLine(work)" class="mt-1 text-[14px] text-ink/55">{{ creditLine(work) }}</p>
-            </div>
+      <div class="print" [style.--i]="$index * 4 + 1">
+        <p class="work-kind facts">
+          <span *for="fact of kindFacts(work); key: fact">{{ fact }}</span>
+        </p>
+        <h2 class="item-title"><span class="item-name">{{ work.title }}</span></h2>
+        <p class="muted facts">
+          <span *for="fact of creditFacts(work); key: fact">{{ fact }}</span>
+          <span *if="work.formats.length" class="platforms">{{ work.formats.join(' ') }}</span>
+        </p>
 
-            <edit-outlet
-              *if="canEdit"
-              class="edit-tools"
-              [.view]="{ editor: 'RowTools', canMove: false, busy: isBusy(work) }"
-              (edit)="open(work)"
-              (remove)="discard(work)"
-            ></edit-outlet>
-          </div>
+        <p *if="work.description" class="work-text">{{ work.description }}</p>
 
-          <div *if="work.formats.length" class="mt-4 flex flex-wrap gap-1.5">
-            <span *for="format of work.formats; key: format" class="chip">{{ format }}</span>
-          </div>
+        <iframe
+          *if="hasEmbed(work)"
+          class="player"
+          [src]="embedUrl(work)"
+          [title]="t('art.player', { title: work.title })"
+          [height]="embedHeight(work)"
+          loading="lazy"
+          scrolling="no"
+          seamless
+        ></iframe>
 
-          <div *if="!work.coverUrl && work.links.length" class="mt-5 flex flex-wrap gap-1.5">
-            <a
-              *for="link of work.links; key: link.url"
-              [href]="link.url"
-              target="_blank"
-              rel="noopener noreferrer"
-              class="btn {{ isPrimaryLink(work, link) ? 'btn-primary' : 'btn-quiet' }}"
-            >
-              {{ link.label }}
-              <svg viewBox="0 0 24 24" class="size-[13px]" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path [d]="icon('arrowUpRight')"></path>
-              </svg>
-            </a>
-          </div>
-
-          <p *if="work.description" class="mt-5 max-w-[35.33em] text-[13.5px] leading-relaxed text-ink/70">
-            {{ work.description }}
-          </p>
-
-          <!-- Bandcamp's player, minus its own cover — the one above it is
-               ours. The height comes from the record rather than the
-               stylesheet: the player fills whatever frame it is given and
-               scrolls the rest, so only a height computed from the track count
-               ends on a row's rule instead of on a band of white. Five rows is
-               the cap — past that the list scrolls, and the record after this
-               one stays on the screen.
-
-               No ring and no radius round it, unlike the cover above: the
-               player is a rectangle Bandcamp paints, and a rounded box with a
-               hairline was a frame drawn round somebody else's frame. The cover
-               is an image the page owns and can crop; this is not. -->
-          <div *if="hasEmbed(work)" class="mt-6">
-            <div class="player-frame">
-              <iframe
-                [src]="embedUrl(work)"
-                [title]="work.title"
-                [height]="embedHeight(work)"
-                class="player-bar"
-                loading="lazy"
-                scrolling="no"
-                seamless
-              ></iframe>
-            </div>
-          </div>
-        </div>
+        <p *if="work.links.length" class="work-links">
+          <a
+            *for="link of work.links; key: link.url"
+            [href]="link.url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn {{ $first ? 'btn-primary item-target' : '' }}"
+            >{{ link.label }}</a
+          >
+        </p>
       </div>
-    </li>
-  </ul>
 
-  <p *if="!rows.length" class="py-6 text-[13px] text-muted">{{ t('art.empty') }}</p>
-</section>
+      <edit-outlet
+        *if="canEdit"
+        class="edit-tools"
+        [.view]="{ editor: 'RowTools', name: work.title, canMove: false, busy: isBusy(work) }"
+        (edit)="open(work)"
+        (remove)="discard(work)"
+      ></edit-outlet>
+    </div>
+  </li>
+</ul>
+
+<p *if="!rows.length" class="muted">{{ t('art.empty') }}</p>

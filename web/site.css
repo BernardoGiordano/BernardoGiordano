@@ -1,789 +1,1218 @@
-/* Plain CSS, linked in every mode: Tailwind's browser JIT reads index.html and
-   the CLI reads src/app.css, so anything that must exist in both lives here
-   instead of being written twice. */
+/* Plain CSS, linked in every mode. Tailwind's browser JIT reads index.html and the
+   CLI reads src/app.css, so anything that must exist in both lives here. */
 
 /* ── Palette ──────────────────────────────────────────────────────────────
-   srl's theme-default.css is deliberately achromatic, and a personal site is
-   the one place a palette should not be. These three blocks mirror its three
-   exactly — `:root` for light, the media query for the moment before the theme
-   controller has written an attribute, `[data-theme='dark']` for the explicit
-   choice — because equal specificity means the later stylesheet wins in each
-   context, and this file is linked after that one.
+   Nocturne, a blue-grey ground with one blurple accent. The block mirrors srl's
+   theme-default.css, which is linked before this file. `light-dark()` holds each
+   colour once and the element's `color-scheme` picks the arm.
 
-   The colours are Nocturne: a near-neutral blue-grey ground with one blurple
-   accent used as a line, a mark and a rule rather than as a fill. Contrast
-   comes from the tonal ramps, not from saturation, so every value below is a
-   step of the 100–900 ramps the system generated in OKLCH — the same step of
-   any ramp carries the same visual weight.
-
-   Dark is the direction's home. Light is the same variables with the ramps
-   flipped: ground neutral-100, text neutral-900, and the accent stepped down
-   to 700 so body-size accent text stays readable on paper values.
-
-   The `--site-*` tokens are this site's own. Nothing paints a hard-coded
-   colour below. */
-
-:root,
-[data-theme='light'] {
-  color-scheme: light;
-  --ui-color-canvas: #f3f5fe;
-  --ui-color-surface: #e7eaf7;
-  --ui-color-surface-raised: #dce0f0;
-  --ui-color-hover: #d5daee;
-  --ui-color-text: #292b31;
-  --ui-color-text-muted: #75798c;
-  --ui-color-border: #ced2e0;
-  --ui-color-primary: #5d5294;
-  --ui-color-primary-hover: #423a6a;
-  --ui-color-primary-contrast: #f5f4ff;
-  --ui-color-accent: #5d5294;
-  --ui-color-accent-strong: #423a6a;
-  --ui-color-overlay: rgb(41 43 49 / 52%);
-  --ui-color-focus-ring: #5d5294;
-  --ui-color-shadow: rgb(41 43 49 / 12%);
-
-  /* Heavier than `--ui-color-text`, for the few marks that sit on top of it. */
-  --site-ink-strong: #1a1c22;
-  --site-rule: #ced2e0;
-  --site-danger: #a5304a;
-
-  /* The one colour on the site that is not a step of a Nocturne ramp. A green
-     dot means one thing and the accent's blurple would mean nothing, so this is
-     a semantic light, not a second brand colour — and it is a 7px circle. */
-  --site-open: #3f8f5c;
-
-  /* The second of those, and the same argument: a star is gold everywhere it
-     has ever been drawn, and a blurple one beside a repository's count would be
-     a mark nobody recognises. It is a 12px glyph inside a chip, so it is stepped
-     to clear the chip's fill rather than the canvas. */
-  --site-star: #a8761a;
-
-  /* Body-size accent text: the accent-to-ground pair is tuned to 3:1, which is
-     enough for icons, large type and chrome but not for a paragraph. A deep
-     ramp step carries prose in the accent's hue instead. */
-  --site-accent-quiet: #423a6a;
-
-  /* Rules fade to transparent at their ends rather than stopping cleanly — the
-     Nocturne signature — and this is the colour they fade from. */
-  --site-rule-soft: rgb(41 43 49 / 14%);
-
-  /* The two washes behind the page, and the tint the pinned bar veils it with.
-     Soft gradient depth, not a flat fill: the ground stays desaturated. */
-  --site-wash-a: rgb(93 82 148 / 8%);
-  --site-wash-b: rgb(117 121 140 / 8%);
-  --site-row-hover: rgb(41 43 49 / 4%);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme]) {
-    color-scheme: dark;
-    --ui-color-canvas: #161826;
-    --ui-color-surface: #232532;
-    --ui-color-surface-raised: #2b2e3d;
-    --ui-color-hover: #32354a;
-    --ui-color-text: #e9e9ed;
-    --ui-color-text-muted: #9397ab;
-    --ui-color-border: #3f424d;
-    --ui-color-primary: #9184d9;
-    --ui-color-primary-hover: #b5abfc;
-    --ui-color-primary-contrast: #161826;
-    --ui-color-accent: #9184d9;
-    --ui-color-accent-strong: #b5abfc;
-    --ui-color-overlay: rgb(0 0 0 / 66%);
-    --ui-color-focus-ring: #9184d9;
-    --ui-color-shadow: rgb(0 0 0 / 55%);
-
-    --site-ink-strong: #f5f4ff;
-    --site-rule: #3f424d;
-    --site-danger: #d98484;
-    --site-open: #7fca94;
-    --site-star: #e0b354;
-
-    --site-accent-quiet: #d2cefd;
-
-    --site-rule-soft: rgb(233 233 237 / 9%);
-
-    --site-wash-a: rgb(145 132 217 / 9%);
-    --site-wash-b: rgb(76 83 151 / 10%);
-    --site-row-hover: rgb(233 233 237 / 4%);
-  }
-}
-
-[data-theme='dark'] {
-  color-scheme: dark;
-  --ui-color-canvas: #161826;
-  --ui-color-surface: #232532;
-  --ui-color-surface-raised: #2b2e3d;
-  --ui-color-hover: #32354a;
-  --ui-color-text: #e9e9ed;
-  --ui-color-text-muted: #9397ab;
-  --ui-color-border: #3f424d;
-  --ui-color-primary: #9184d9;
-  --ui-color-primary-hover: #b5abfc;
-  --ui-color-primary-contrast: #161826;
-  --ui-color-accent: #9184d9;
-  --ui-color-accent-strong: #b5abfc;
-  --ui-color-overlay: rgb(0 0 0 / 66%);
-  --ui-color-focus-ring: #9184d9;
-  --ui-color-shadow: rgb(0 0 0 / 55%);
-
-  --site-ink-strong: #f5f4ff;
-  --site-rule: #3f424d;
-  --site-danger: #d98484;
-  --site-open: #7fca94;
-  --site-star: #e0b354;
-
-  --site-accent-quiet: #d2cefd;
-
-  --site-rule-soft: rgb(233 233 237 / 9%);
-
-  --site-wash-a: rgb(145 132 217 / 9%);
-  --site-wash-b: rgb(76 83 151 / 10%);
-  --site-row-hover: rgb(233 233 237 / 4%);
-}
-
-/* ── Type and shape ───────────────────────────────────────────────────────
-   One family, in its own block because it does not change with the theme.
-
-   Nocturne is Inter over Inter: headings and body in the same face, hierarchy
-   carried by size and space rather than by a second family or a heavier
-   weight. Headings stop at 500 — the system says not to bolden them past it,
-   because at 600 the size steps stop being the thing that separates them.
-
-   `--site-font-display` keeps its name so every `.display` in the templates
-   still resolves; it is now the same stack as body text, one notch tighter in
-   tracking. The mono stack survives for the two places a fixed advance is
-   actually wanted — a code block and an input's caret column. Everything that
-   used to be set in it now takes `tabular-nums` from Inter instead, which is
-   what the mockups show: figures that line up without changing face.
-
-   8px, not 2px: Nocturne's radius scale is soft, and the density is 0.70×. */
-
-/* Inter is served from this origin, not from Google's two. The stylesheet at
-   fonts.googleapis.com was render-blocking and cross-origin, and the woff2 it
-   named was on a second host that could not be discovered until that CSS had
-   been fetched and parsed — one family, two connections, two serial hops, and
-   a document the artifact's own `default-src 'self'` would have blocked.
-
-   One variable file instead of three static weights: the weight axis covers
-   400, 500 and 600 from 48 KB, where the three static cuts were 72 KB and
-   three requests. `latin-ext` is a second face only in the sense that a
-   browser fetches it when a codepoint needs it; Italian and English are both
-   inside `latin`, so on this site it stays unfetched.
-
-   `swap` because text is readable from first paint, in 'Inter fallback' below,
-   and changes face when Inter lands. Refresh both files with `npm run vendor`. */
-
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('./fonts/inter-latin-wght-normal.woff2') format('woff2');
-  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
-    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
-}
-
-@font-face {
-  font-family: 'Inter';
-  font-style: normal;
-  font-weight: 100 900;
-  font-display: swap;
-  src: url('./fonts/inter-latin-ext-wght-normal.woff2') format('woff2');
-  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
-    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
-    U+2C60-2C7F, U+A720-A7FF;
-}
-
-/* A face every platform already has, drawn at Inter's size until Inter lands.
-   Nothing moves when the face changes, so the first paint is also the largest.
-
-   `size-adjust` is the width of this site's text in Inter over its width in
-   Arial, 1.065, measured in Chrome. Roboto is Android's, and is within 1% of it.
-   The ascent and descent are Inter's 0.96875 and 0.2412 divided by that. */
-
-@font-face {
-  font-family: 'Inter fallback';
-  src: local('Arial'), local('Liberation Sans'), local('Roboto');
-  size-adjust: 106.5%;
-  ascent-override: 90.96%;
-  descent-override: 22.65%;
-  line-gap-override: 0%;
-}
+   The `--site-*` tokens are this site's own. Nothing below paints a colour that
+   is not named here. */
 
 :root {
-  --site-font-display: 'Inter', 'Inter fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --site-font-mono: ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  --site-radius: 8px;
-  --site-radius-sm: 4px;
+  --ui-color-canvas: light-dark(#f3f5fe, #161826);
+  --ui-color-surface: light-dark(#e4e7f5, #1f2130);
+  --ui-color-surface-raised: light-dark(#e4e7f5, #1f2130);
+  --ui-color-hover: light-dark(#d5daee, #2b2e40);
+  --ui-color-text: light-dark(#292b31, #e9e9ed);
+  --ui-color-text-muted: light-dark(#5c6072, #9a9eb3);
+  --ui-color-border: light-dark(#c3c8da, #3a3d4e);
+  --ui-color-primary: light-dark(#5d5294, #9184d9);
+  --ui-color-primary-hover: light-dark(#423a6a, #b5abfc);
+  --ui-color-primary-contrast: light-dark(#f5f4ff, #161826);
+  --ui-color-accent: light-dark(#5d5294, #9184d9);
+  --ui-color-accent-strong: light-dark(#423a6a, #b5abfc);
+  --ui-color-overlay: light-dark(rgb(41 43 49 / 52%), rgb(9 10 16 / 72%));
+  --ui-color-focus-ring: light-dark(#5d5294, #9184d9);
+  --ui-color-shadow: light-dark(rgb(41 43 49 / 14%), rgb(0 0 0 / 50%));
 
-  /* The two washes as one value, because two things paint them: the layer behind
-     the page, and the bar pinned over it, which has to paint exactly what it
-     covers. Written once so they cannot drift apart. The colours inside are
-     theme tokens, substituted where the value is used rather than here. */
-  --site-wash:
-    radial-gradient(88rem 52rem at 10% -22%, var(--site-wash-a), transparent 60%),
-    radial-gradient(70rem 44rem at 94% 4%, var(--site-wash-b), transparent 58%);
+  /* Titles, which sit brighter than the text. */
+  --site-ink-strong: light-dark(#1a1c22, #f5f4ff);
 
-  /* The viewer's ground and the type on it. The one surface on the site that is
-     dark in both themes — a photograph is shown against a veil, not against the
-     page — so its two values do not belong in the theme blocks above. */
+  /* Labels, line numbers and Markdown marks, which sit quieter than muted text. */
+  --site-faint: light-dark(#676b7e, #7f839a);
+
+  /* The accent at a contrast that carries words. */
+  --site-accent-ink: light-dark(#5d5294, #a89ceb);
+
+  /* One meaning each. Gold is a star, green is a download or an open door, and blue
+     is code or a platform. */
+  --site-star: light-dark(#8a5f10, #e0b354);
+  --site-green: light-dark(#2f7549, #7fca94);
+  --site-blue: light-dark(#2d5f96, #8db8e8);
+  --site-danger: light-dark(#a5304a, #e08a93);
+
+  --site-band: light-dark(rgb(93 82 148 / 8%), rgb(145 132 217 / 9%));
+  --site-wash: light-dark(rgb(93 82 148 / 8%), rgb(145 132 217 / 9%));
+
+  /* The portrait's five steps, faintest first. api/app/pixels.py draws the stills with
+     the same values. */
+  --site-pixel-1: light-dark(#c3bdf0, #3a3464);
+  --site-pixel-2: light-dark(#9184d9, #5d5294);
+  --site-pixel-3: light-dark(#6a5ea8, #9184d9);
+  --site-pixel-4: light-dark(#4a4180, #d2cefd);
+  --site-pixel-5: light-dark(#292b31, #f5f4ff);
+
+  /* A photograph is shown on a dark veil in both themes. */
   --site-veil: rgb(9 10 16 / 88%);
   --site-veil-ink: rgb(233 233 237 / 72%);
   --site-veil-ink-strong: rgb(245 245 250 / 96%);
 }
 
-body {
-  font-family: 'Inter', 'Inter fallback', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+/* ── Type ─────────────────────────────────────────────────────────────────
+   One face, Victor Mono, at 500 and 700. Its cursive italic is the personal voice.
+   Both files are variable and served from this origin. A browser fetches `latin-ext`
+   only when a letter needs it. Refresh them with `npm run vendor`. */
+
+@font-face {
+  font-family: 'Victor Mono';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url('./fonts/victor-mono-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
 }
 
-/* ── The page itself ──────────────────────────────────────────────────────
-   Two washes behind everything, fixed so they belong to the window rather than
-   to the scroll position, and faint enough that what they do is give the flat
-   ground some depth rather than colour it. */
+@font-face {
+  font-family: 'Victor Mono';
+  font-style: italic;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url('./fonts/victor-mono-latin-wght-italic.woff2') format('woff2');
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304,
+    U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD;
+}
 
-/* The canvas colour is on the root, not on `body`: an opaque body background
-   would paint over the washes below, which are a `body::before` behind the
-   content. */
+@font-face {
+  font-family: 'Victor Mono';
+  font-style: normal;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url('./fonts/victor-mono-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+@font-face {
+  font-family: 'Victor Mono';
+  font-style: italic;
+  font-weight: 100 700;
+  font-display: swap;
+  src: url('./fonts/victor-mono-latin-ext-wght-italic.woff2') format('woff2');
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308,
+    U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C0, U+2113,
+    U+2C60-2C7F, U+A720-A7FF;
+}
+
+/* A face the platform already has, held to Victor Mono's metrics, so nothing moves
+   when the webfont lands. Victor Mono's advance is 0.6em and these are within 0.4%
+   of it. Its ascent is 1.1em and its descent 0.25em. */
+
+@font-face {
+  font-family: 'Victor Mono fallback';
+  src: local('Menlo'), local('DejaVu Sans Mono'), local('Liberation Mono'), local('Courier New'),
+    local('Droid Sans Mono'), local('Roboto Mono');
+  size-adjust: 99.66%;
+  ascent-override: 110.4%;
+  descent-override: 25.1%;
+  line-gap-override: 0%;
+}
+
+:root {
+  --site-font: 'Victor Mono', 'Victor Mono fallback', ui-monospace, Menlo, Consolas, monospace;
+
+  /* The height of the pinned bar, which a scroll into view has to clear. */
+  --site-bar: 58px;
+}
+
+body {
+  background: radial-gradient(80rem 46rem at 92% -14%, var(--site-wash), transparent 62%) no-repeat;
+  font: 500 15px/26px var(--site-font);
+  font-variant-ligatures: none;
+}
+
+/* The canvas colour is on the root, so the wash on `body` lies over it. */
 html {
   background-color: var(--ui-color-canvas);
+  scroll-padding-top: calc(var(--site-bar) + 12px);
 }
 
-/* srl's style.css paints the canvas colour on `body`, which is opaque and sits
-   over the washes below. The colour moves to the root and `body` gets out of
-   the way. */
-body {
-  background-color: transparent;
+::selection {
+  background: color-mix(in srgb, var(--ui-color-accent) 34%, transparent);
 }
 
-body::before {
-  background: var(--site-wash);
-  content: '';
-  inset: 0;
-  pointer-events: none;
+/* ── Focus ────────────────────────────────────────────────────────────────
+   Everything that takes the focus says so with one outline. An item of a list says
+   it with its whole row instead, under "Items". */
+
+:focus-visible {
+  outline: 2px solid var(--ui-color-accent);
+  outline-offset: 3px;
+}
+
+.skip-link {
+  background: var(--ui-color-accent);
+  color: var(--ui-color-primary-contrast);
+  font-weight: 700;
+  left: 0;
+  padding: 2px 2ch;
   position: fixed;
-  z-index: -1;
+  top: 0;
+  transform: translateY(-110%);
+  z-index: 10;
 }
 
-/* A heading in the display face. Its own class rather than a Tailwind utility
-   because `text-wrap` belongs with it every time, and because the tracking a
-   large Inter heading wants is not the tracking body text wants: -0.015em is
-   the system's own heading value. */
-.display {
-  font-family: var(--site-font-display);
-  font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.12;
-  text-wrap: pretty;
+.skip-link:focus {
+  transform: none;
 }
 
-h1.display,
-.display-lead {
-  text-wrap: balance;
+/* ── The frame ────────────────────────────────────────────────────────────
+   One column of 1240px, the pinned bar over it and the footer under it. */
+
+.shell {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  overflow-x: clip;
 }
 
-/* The same heading in the mono face, which is what a project's name is: a
-   repository, not a title. It takes the mono stack's own tracking rather than
-   the display face's -0.015em — a monospaced face has already decided how wide
-   its glyphs are, and tightening it only closes the gaps it was drawn with. The
-   templates set it two steps smaller than `.display` for the same reason: mono
-   at 25px reads as 27px beside Inter. */
-.display-mono {
-  font-family: var(--site-font-mono);
-  font-weight: 500;
-  letter-spacing: 0;
-  line-height: 1.15;
-  text-wrap: pretty;
+.frame {
+  margin-inline: auto;
+  max-width: 1304px;
+  padding-inline: 32px;
+  width: 100%;
 }
 
-/* Metadata: counts, dates, catalogue numbers, handles. Not a second face —
-   Inter's tabular figures line a column of numbers up on their own, and the
-   mockups set every meta line in the same sans as the copy around it. */
-.meta {
-  font-size: 12px;
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0.01em;
+.shell > .page {
+  flex: 1 0 auto;
+  padding-block: 22px 72px;
 }
 
-/* ── Rules ────────────────────────────────────────────────────────────────
-   A Nocturne rule fades to transparent over 48px at each end instead of
-   stopping cleanly. It is the one graphic device the system repeats, and it is
-   why nothing on the page needs a box around it: a rule that does not reach
-   the edge reads as a separation rather than as the side of a container.
-
-   `.grad-rule` keeps its name — it is in every template — and is now that
-   fading rule. `.rule-list > * + *` paints the same thing as a row's top edge,
-   which is what replaced `divide-y`: a divider can be a border, but a border
-   cannot fade. */
-
-.grad-rule {
-  background-image: linear-gradient(
-    90deg,
-    transparent,
-    var(--site-rule-soft) 48px,
-    var(--site-rule-soft) calc(100% - 48px),
-    transparent
-  );
-  border: 0;
-  height: 1px;
+.shell > .page:focus {
+  outline: none;
 }
 
-.rule-list > * + * {
-  background-image: linear-gradient(
-    90deg,
-    transparent,
-    var(--site-rule-soft) 48px,
-    var(--site-rule-soft) calc(100% - 48px),
-    transparent
-  );
-  background-position: top left;
-  background-repeat: no-repeat;
-  background-size: 100% 1px;
+.top {
+  background: linear-gradient(var(--ui-color-canvas) 45%, transparent);
+  position: sticky;
+  top: 0;
+  z-index: 4;
 }
 
-/* A rule under a narrow column — a rail, a phone — has no room to spend 48px
-   an end fading, so there it stays solid and simply gets quieter. */
-.rule-tight {
-  background-color: var(--site-rule-soft);
-  border: 0;
-  height: 1px;
-}
-
-/* The active tab's mark. */
-.tab-mark {
-  background-color: var(--ui-color-accent);
-  bottom: -1px;
-  content: '';
-  height: 1px;
-  inset-inline: 0;
-  position: absolute;
-}
-
-/* The tab bar, pinned over content that scrolls under it — opaque, and painting
-   exactly what it covers.
-
-   This was a `backdrop-filter` blur, for a real reason: the ground behind the
-   bar is not flat, it is the canvas plus two washes, so a flat fill of the
-   canvas colour paints a rectangle a few values off its surroundings and a flat
-   page shows a five-value step as an edge. Blurring a flat area returns the same
-   flat area, which made the bar invisible by arithmetic.
-
-   It also made everything that scrolled under it smear, which is the part that
-   was not worth it. The fix is to paint the washes on the bar as well and pin
-   them to the window: `background-attachment: fixed` gives a background image
-   the viewport as its positioning area, which is the same box `body::before`
-   occupies, so the same two gradients land in the same two places. The bar is
-   then opaque and still has no edge — by drawing what is behind it rather than
-   by averaging it. */
-.bar-pinned {
-  background-attachment: fixed;
-  background-color: var(--ui-color-canvas);
-  background-image: var(--site-wash);
-}
-
-.no-scrollbar {
-  scrollbar-width: none;
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-
-/* A list row that answers the pointer without a border or a card around it.
-   No radius: a rounded fill under a row that has no border reads as a card
-   that lost its edge, and the rows it sits between are separated by a rule
-   that runs the full width. A square wash is the row lighting up; a pill is a
-   different object appearing. */
-.row {
-  margin-inline: -14px;
-  padding-inline: 14px;
-  transition: background-color 140ms ease;
-}
-
-@media (hover: hover) {
-  .row:hover {
-    background-color: var(--site-row-hover);
-  }
-}
-
-/* ── A row that is one link ───────────────────────────────────────────────
-   A card whose title is a link and whose body is not gives the pointer nothing
-   to say and swallows the click that lands two lines below the title. The
-   title's anchor grows a transparent layer over the whole row instead, so the
-   cursor is a pointer anywhere on it and the click goes to the href the title
-   already names — one real link, still keyboard-reachable, no click handler.
-
-   Everything else interactive in the row is lifted above that layer, or it
-   would be unreachable. The cost is that the row's text cannot be selected by
-   dragging across it, which is the standard trade for this pattern. */
-
-.card-link {
-  position: relative;
-}
-
-.card-link .card-target::after {
-  content: '';
-  inset: 0;
-  position: absolute;
-  z-index: 0;
-}
-
-.card-link a:not(.card-target),
-.card-link button,
-.card-link row-tools {
-  position: relative;
-  z-index: 1;
-}
-
-/* The portrait. On a dark ground Nocturne's elevation is an edge plus ambient
-   darkness rather than a mat and a frame, so this is a hairline and a radius
-   with the picture filling it. */
-.portrait {
-  border-radius: var(--site-radius);
-  box-shadow: 0 0 0 1px var(--ui-color-border);
-  overflow: hidden;
-}
-
-.portrait > * {
-  border-radius: 0;
-}
-
-/* Tag and format chips: Nocturne's `.tag`, filled from the neutral ramp. Not
-   uppercase and not mono — at 11px the letterspacing is what makes it read as
-   a label, and a filled neutral chip beside an accent one is the whole
-   taxonomy the pages need. */
-.chip {
+.top > .frame {
   align-items: center;
-  background-color: var(--ui-color-surface-raised);
-  border: 1px solid transparent;
-  border-radius: calc(var(--site-radius) * 0.75);
-  color: var(--ui-color-text);
-  display: inline-flex;
-  font-size: 11px;
-  gap: 5px;
-  letter-spacing: 0.02em;
-  padding: 3px 9px;
-  transition:
-    color 140ms ease,
-    border-color 140ms ease,
-    background-color 140ms ease,
-    transform 140ms ease;
-  white-space: nowrap;
-}
-
-@media (hover: hover) {
-  .chip:hover {
-    background-color: var(--ui-color-hover);
-  }
-}
-
-/* The outlined variant, for a chip that is a state rather than a fact: a draft,
-   a long read, the filter that is on. Accent as a line, per the system. */
-.chip-on {
-  background-color: transparent;
-  border-color: var(--ui-color-accent);
-  color: var(--ui-color-accent);
-}
-
-@media (hover: hover) {
-  .chip-on:hover {
-    background-color: color-mix(in srgb, var(--ui-color-accent) 12%, transparent);
-    color: var(--ui-color-accent);
-  }
-}
-
-/* A chip carrying a fact rather than a word: the mono face, and Inter's tabular
-   figures replaced by a face where every glyph is one advance. Four counts down
-   a page of rows then line up as a column, which is the whole reason a catalogue
-   sets its numbers in mono — and the tracking goes to zero, because 0.02em is
-   what a label needs to read as a label and a monospaced figure is not one. */
-.chip-mono {
-  font-family: var(--site-font-mono);
-  font-variant-numeric: tabular-nums;
-  letter-spacing: 0;
-}
-
-/* The mark inside a chip. 12px on a 24px grid, and its own colour: a count with
-   a glyph in front of it needs no word after it, which is what let six labelled
-   numbers become six chips. */
-.chip-mark {
-  flex-shrink: 0;
-  height: 12px;
-  width: 12px;
-}
-
-.mark-stars {
-  color: var(--site-star);
-}
-
-.mark-downloads {
-  color: var(--site-open);
-}
-
-.mark-forks {
-  color: var(--ui-color-accent);
-}
-
-.mark-quiet {
   color: var(--ui-color-text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 3ch;
+  padding-block: 14px;
 }
 
-/* The one chip that does something. It carries a repository's star count and it
-   is the invitation to add one, which used to be a filled button at the top of
-   the row — the loudest element on the page, for the rarest action on it, with
-   the count set at 55% inside it. Growing under the pointer is how a chip says
-   it is a control without being drawn as one all the time. */
-.chip-cta {
+.top-end {
+  align-items: center;
+  display: flex;
+  gap: 2.5ch;
+}
+
+/* A word in the bar that does something. */
+.word {
   cursor: pointer;
 }
 
-@media (hover: hover) {
-  .chip-cta:hover {
-    background-color: var(--ui-color-hover);
-    border-color: var(--ui-color-accent);
-    transform: scale(1.09);
+.word:hover {
+  color: var(--site-accent-ink);
+}
+
+.word[aria-pressed='true'] {
+  color: var(--site-accent-ink);
+  font-weight: 700;
+}
+
+.word:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.whose {
+  color: var(--site-ink-strong);
+  font-weight: 700;
+}
+
+.path {
+  color: var(--site-faint);
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* The tabs, and the block that slides under the active one. A tab is its word and a
+   cell on each side, so the block's place is counted in cells. */
+.tabs {
+  display: flex;
+  gap: 1ch;
+  margin-inline-start: -1ch;
+  position: relative;
+}
+
+.tabs a {
+  line-height: 30px;
+  padding-inline: 1ch;
+  position: relative;
+  transition: color 0.2s;
+}
+
+.tabs a:hover {
+  color: var(--site-ink-strong);
+}
+
+.tabs a[aria-current='page'] {
+  color: var(--ui-color-primary-contrast);
+  font-weight: 700;
+}
+
+.tabs-block {
+  background: var(--ui-color-accent);
+  height: 30px;
+  position: absolute;
+  top: 0;
+  transition:
+    left 0.34s cubic-bezier(0.3, 1.25, 0.5, 1),
+    width 0.34s cubic-bezier(0.3, 1.25, 0.5, 1);
+}
+
+/* A key, as the bar and the list of keys draw one. */
+.key {
+  border: 1px solid var(--ui-color-border);
+  color: var(--ui-color-text);
+  display: inline-block;
+  font: inherit;
+  line-height: 22px;
+  min-width: 3ch;
+  padding-inline: 0.8ch;
+  text-align: center;
+}
+
+button.key {
+  cursor: pointer;
+}
+
+button.key:hover {
+  border-color: var(--ui-color-accent);
+  color: var(--site-accent-ink);
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .top .key {
+    display: none;
   }
 }
 
-/* Nothing grows for anyone who asked the system for less of that. */
-@media (prefers-reduced-motion: reduce) {
-  .chip {
-    transition:
-      color 140ms ease,
-      border-color 140ms ease,
-      background-color 140ms ease;
-  }
-
-  .chip-cta:hover {
-    transform: none;
-  }
-}
-
-/* A kicker over a block: what the thing below it is, small and in the accent.
-   The tick that used to sit in front of it is gone — the accent on the words
-   is the mark. */
-.eyebrow {
-  color: var(--ui-color-accent);
-  font-size: 10px;
-  letter-spacing: 0.14em;
-  text-transform: uppercase;
-}
-
-/* The other label: a section heading inside a page, which is the same size and
-   spacing without the accent, because a page with six of them in the accent is
-   a page with six things shouting. */
-.section-label {
+.foot {
   color: var(--ui-color-text-muted);
-  font-size: 11px;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 4ch;
+  justify-content: space-between;
+  padding-bottom: 40px;
 }
 
-/* ── A release ────────────────────────────────────────────────────────────
-   The cover is ours, at a size worth looking at; the transport and the track
-   list are Bandcamp's, since it already has to draw a list to seek within.
-   `size=large` with `artwork=none` is that player without its own cover — no
-   second one arguing with ours above it.
-
-   No height here. Bandcamp sizes its track list to fill whatever height the
-   iframe is given and scrolls internally past it, so a height set once in the
-   stylesheet is right for one record and wrong for the rest: it was 460px, and
-   an eight-track record spent the last 70 of them on the player's own white.
-   art-page.js computes the height from the track count — capped at five rows,
-   the list scrolling under Bandcamp's own scroller past that — and binds it as
-   the iframe's `height` attribute, which is why nothing may override it here.
-
-   The player's own layout tops out at 700px wide and does not stretch past
-   it — an iframe wider than that shows its plain white body in the leftover
-   space instead of the page underneath, `transparent=true` notwithstanding.
-   The 700px cap keeps the frame exactly as wide as the player actually
-   draws. */
-
-.release-frame {
-  border-radius: var(--site-radius);
-  box-shadow: 0 0 0 1px var(--ui-color-border);
-  max-width: 700px;
-  overflow: hidden;
+.foot-end {
+  display: flex;
+  gap: 2.5ch;
 }
 
-/* The player's frame is the width cap and nothing else. No hairline and no
-   radius: the ring and the 8px belong to the cover above, which is an image the
-   page owns, and round the player they were a frame drawn over somebody else's
-   frame — Bandcamp paints its own rectangle inside, corners included, so the
-   radius clipped a player that had already decided it was square. */
-.player-frame {
-  max-width: 700px;
+.foot a:hover {
+  color: var(--site-accent-ink);
 }
 
-.player-bar {
-  border: 0;
-  border-radius: 0;
+/* One theme's version of something. A document whose script has not run has no
+   `data-theme`, and follows the system. */
+[data-theme='dark'] .if-light,
+[data-theme='light'] .if-dark {
+  display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .if-light {
+    display: none;
+  }
+}
+
+@media not (prefers-color-scheme: dark) {
+  :root:not([data-theme]) .if-dark {
+    display: none;
+  }
+}
+
+/* ── Marks ────────────────────────────────────────────────────────────────
+   Headings carry the `#` they would have in Markdown, and list items the `-`. */
+
+.heading {
+  color: var(--site-accent-ink);
+  font-weight: 700;
+}
+
+.heading::before {
+  color: var(--site-faint);
+  content: '# ';
+  content: '# ' / '';
+  font-weight: 500;
+}
+
+.muted {
+  color: var(--ui-color-text-muted);
+}
+
+/* Facts on one line, three cells apart. */
+.facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 3ch;
+}
+
+.platforms {
+  color: var(--site-blue);
+}
+
+.draft {
+  color: var(--site-star);
+}
+
+.mark {
+  display: inline-block;
+  flex: none;
+  height: 14px;
+  vertical-align: -2px;
+  width: 14px;
+}
+
+.mark-star {
+  color: var(--site-star);
+}
+
+.mark-download {
+  color: var(--site-green);
+}
+
+.mark-fork {
+  color: var(--site-accent-ink);
+}
+
+.metric {
+  align-items: center;
+  display: inline-flex;
+  gap: 0.9ch;
+  white-space: nowrap;
+}
+
+/* The block a terminal leaves after the last thing written. */
+.caret {
+  background: var(--ui-color-accent);
+  box-shadow: 0 0 9px color-mix(in srgb, var(--ui-color-accent) 70%, transparent);
+  content: '';
+  display: inline-block;
+}
+
+/* ── Items ────────────────────────────────────────────────────────────────
+   One entry of a page's list, and the unit `j` and `k` move by. `.item-target` is the
+   link the focus lands on, or the item takes it itself when it has no link. The
+   selected item lights up as a row, with a bar at its edge and a block after its
+   name. */
+
+.item {
+  position: relative;
+  scroll-margin-block: calc(var(--site-bar) + 8px) 24px;
+}
+
+.item::before {
+  background: var(--site-band);
+  border-inline-start: 3px solid transparent;
+  content: '';
+  inset: 0 -2ch;
+  opacity: 0;
+  pointer-events: none;
+  position: absolute;
+  transition: opacity 0.15s;
+}
+
+.item > * {
+  position: relative;
+}
+
+.item:is(:focus-visible, :has(.item-target:focus-visible))::before {
+  border-color: var(--ui-color-accent);
+  opacity: 1;
+}
+
+/* The outline stays for a forced-colours theme, which draws no background. */
+.item:focus-visible,
+.item-target:focus-visible {
+  outline-color: transparent;
+}
+
+/* The margins take back its width, so it never wraps a title. */
+.item:is(:focus-visible, :has(.item-target:focus-visible)) .item-name::after {
+  animation: blink 1.15s steps(1) 0.5s infinite;
+  background: var(--ui-color-accent);
+  content: '';
+  display: inline-block;
+  height: 1.1em;
+  margin-inline: 0.24em -0.84em;
+  vertical-align: -0.17em;
+  width: 0.6em;
+}
+
+@keyframes blink {
+  50% {
+    opacity: 0;
+  }
+}
+
+/* The whole row goes where its name goes. The name's link covers the row, and every
+   other link in it is lifted above that. */
+.item-cover .item-target::after {
+  content: '';
+  inset: 0;
+  position: absolute;
+  z-index: 1;
+}
+
+.item-cover .item-target {
+  position: static;
+}
+
+.item-cover :is(a, button):not(.item-target) {
+  position: relative;
+  z-index: 2;
+}
+
+.item-cover .item-target .item-name {
+  position: relative;
+}
+
+.item-title {
+  color: var(--site-ink-strong);
+  font-weight: 700;
+}
+
+.tail {
+  color: var(--ui-color-text-muted);
+  padding-top: 22px;
+}
+
+.tail a:hover {
+  color: var(--site-accent-ink);
+}
+
+/* ── Home ─────────────────────────────────────────────────────────────────*/
+
+.hero {
+  align-items: center;
+  display: flex;
+  margin-top: -22px;
+  min-height: 548px;
+  position: relative;
+}
+
+.hero-portrait {
+  height: 568px;
+  position: absolute;
+  right: -56px;
+  top: -24px;
+  width: 656px;
+}
+
+pixel-portrait {
   display: block;
-  overflow: hidden;
+  height: 100%;
+}
+
+pixel-portrait > * {
+  height: 100%;
+  image-rendering: pixelated;
+  inset: 0;
+  position: absolute;
   width: 100%;
+}
+
+/* The still stands in for a canvas that is late or never comes. */
+pixel-portrait > img {
+  animation: still 0.6s steps(6) 2.5s backwards;
+}
+
+pixel-portrait:state(live) > img {
+  display: none;
+}
+
+@keyframes still {
+  from {
+    opacity: 0;
+  }
+}
+
+/* A picture from somewhere else has no pixel map, so it fades into the page. */
+.portrait-plain {
+  height: 100%;
+  -webkit-mask-image: radial-gradient(closest-side, #000 55%, transparent);
+  mask-image: radial-gradient(closest-side, #000 55%, transparent);
+  object-fit: cover;
+  width: 100%;
+}
+
+.say {
+  padding-block: 20px 44px;
+  position: relative;
+}
+
+.hero-name {
+  color: var(--site-ink-strong);
+  font-size: 92px;
+  font-weight: 700;
+  letter-spacing: -0.035em;
+  line-height: 86px;
+  margin-inline-start: -5px;
+}
+
+.hero-name .caret {
+  animation: blink 1.15s steps(1) 2s infinite;
+  height: 0.86em;
+  margin-inline-start: 0.14em;
+  width: 0.6em;
+}
+
+.hero-line {
+  color: var(--site-accent-ink);
+  font-size: 24px;
+  font-style: italic;
+  line-height: 34px;
+  padding-top: 22px;
+}
+
+.hero-facts {
+  padding-top: 22px;
+}
+
+.hero-facts > div {
+  display: grid;
+  grid-template-columns: 9ch minmax(0, 1fr);
+}
+
+.hero-facts dt {
+  color: var(--site-faint);
+}
+
+.hero-facts .now {
+  font-style: italic;
+}
+
+.hero-facts button {
+  cursor: pointer;
+  text-align: start;
+}
+
+.hero-facts button:hover {
+  color: var(--site-accent-ink);
+}
+
+.dot {
+  animation: ping 2.8s ease-out infinite;
+  background: var(--site-green);
+  border-radius: 50%;
+  display: inline-block;
+  height: 7px;
+  margin: 0 1.4ch 2px 4px;
+  width: 7px;
+}
+
+@keyframes ping {
+  0% {
+    box-shadow: 0 0 0 0 var(--site-green);
+  }
+
+  60%,
+  100% {
+    box-shadow: 0 0 0 7px transparent;
+  }
+}
+
+.links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 2.6ch;
+}
+
+.links a {
+  align-items: center;
+  display: inline-flex;
+  gap: 1ch;
+}
+
+.links svg {
+  color: var(--site-faint);
+  flex: none;
+  height: 16px;
+  width: 16px;
+}
+
+.links a:hover,
+.links a:hover svg {
+  color: var(--site-accent-ink);
+}
+
+.say .links {
+  padding-top: 24px;
+}
+
+/* ── Projects ─────────────────────────────────────────────────────────────*/
+
+.section-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 3ch;
+  justify-content: space-between;
+  padding-bottom: 14px;
+  position: relative;
+}
+
+.totals {
+  color: var(--ui-color-text-muted);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 2.5ch;
+}
+
+.project {
+  display: grid;
+  gap: 0 3ch;
+  grid-template-columns: 28ch minmax(0, 1fr) 27ch 12ch;
+  padding-block: 12px 13px;
+}
+
+.project::before {
+  inset-inline-start: -5ch;
+}
+
+.project > .project-number {
+  color: var(--site-faint);
+  left: -4ch;
+  position: absolute;
+  top: 15px;
+}
+
+.project:is(:hover, :focus-within) > .project-number {
+  color: var(--site-accent-ink);
+  font-weight: 700;
+}
+
+@media (hover: hover) {
+  .project:hover::before {
+    opacity: 1;
+  }
+}
+
+/* The name's link covers the row, so nothing between them may be positioned. */
+.item-cover > .item-lead {
+  position: static;
+}
+
+.project .item-title {
+  font-size: 22px;
+  line-height: 32px;
+}
+
+.project-text {
+  color: var(--ui-color-text-muted);
+  padding-top: 3px;
+  text-wrap: pretty;
+}
+
+.project-numbers {
+  align-content: start;
+  display: grid;
+  font-variant-numeric: tabular-nums;
+  grid-template-columns: 9ch 10ch 8ch;
+  padding-top: 3px;
+}
+
+.project-numbers a:hover {
+  color: var(--site-star);
+}
+
+.project-numbers .none {
+  color: var(--ui-color-border);
+}
+
+.project-release {
+  grid-column: 1 / -1;
+  white-space: nowrap;
+}
+
+.project-release i {
+  color: var(--ui-color-text-muted);
+}
+
+.project-year {
+  color: var(--ui-color-text-muted);
+  padding-top: 3px;
+  text-align: end;
+}
+
+.project-year span {
+  color: var(--site-faint);
+  display: block;
+}
+
+/* ── Covers ───────────────────────────────────────────────────────────────
+   A cover breaks into pixels along one side, and is whole under the pointer or the
+   focus. `--columns`, `--rows` and `--spill` are its size in cells of 4px, which
+   api/app/pixels.py decides. */
+
+pixel-cover {
+  display: block;
+}
+
+.cover {
+  aspect-ratio: calc(var(--columns) + var(--spill)) / var(--rows);
+  max-width: calc((var(--columns) + var(--spill)) * 4px);
+  position: relative;
+  width: 100%;
+}
+
+.cover img {
+  display: block;
+  height: 100%;
+  position: absolute;
+}
+
+.cover-pixels {
+  inset: 0;
+  width: 100%;
+}
+
+.cover-whole {
+  inset-block: 0;
+  left: 0;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.4s steps(6);
+  width: calc(var(--columns) / (var(--columns) + var(--spill)) * 100%);
+}
+
+.cover-padded {
+  object-fit: contain;
+}
+
+.cover-flip .cover-whole {
+  left: auto;
+  right: 0;
+}
+
+.cover-plain {
+  height: auto;
+  max-height: 384px;
+  max-width: min(100%, 336px);
+}
+
+.cover:hover .cover-whole,
+.item:is(:focus-visible, :has(:focus-visible)) .cover-whole,
+.item-cover:hover .cover-whole {
+  opacity: 1;
+}
+
+/* Without a pointer, a cover comes together as it crosses the middle of the screen. */
+@supports (animation-timeline: view()) {
+  @media (hover: none) and (prefers-reduced-motion: no-preference) {
+    .cover-whole {
+      animation: whole steps(6) both;
+      animation-timeline: view();
+    }
+  }
+}
+
+@keyframes whole {
+  0%,
+  34% {
+    opacity: 0;
+  }
+
+  46%,
+  60% {
+    opacity: 1;
+  }
+
+  72%,
+  100% {
+    opacity: 0;
+  }
+}
+
+/* ── Art ──────────────────────────────────────────────────────────────────*/
+
+.work {
+  align-items: center;
+  display: grid;
+  gap: 28px 4ch;
+  grid-template-columns: 504px minmax(0, 1fr);
+  padding-block: 36px;
+}
+
+.work.work-bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.work .item-title {
+  font-size: 38px;
+  letter-spacing: -0.02em;
+  line-height: 46px;
+  text-wrap: balance;
+}
+
+.work-kind {
+  color: var(--site-accent-ink);
+}
+
+.work-text {
+  max-width: 68ch;
+  padding-top: 13px;
+  text-wrap: pretty;
+  white-space: pre-line;
+}
+
+/* Bandcamp's player draws no wider than 700px and leaves the rest white. The height
+   comes from the number of tracks, in art-page.js.
+
+   Bandcamp paints a white box or a grey one and no other. The white one is blended
+   away, so the player stands on the page's own ground. The dark theme inverts it
+   first, and turns the hues back. */
+.player {
+  border: 0;
+  color-scheme: normal;
+  display: block;
+  margin-top: 18px;
+  max-width: 700px;
+  mix-blend-mode: multiply;
+  width: 100%;
+}
+
+[data-theme='dark'] .player {
+  filter: invert(1) hue-rotate(180deg);
+  mix-blend-mode: screen;
+}
+
+.work-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1.5ch;
+  padding-top: 18px;
+}
+
+/* ── CV ───────────────────────────────────────────────────────────────────*/
+
+.section {
+  padding-block: 30px 26px;
+}
+
+.section > .heading {
+  padding-bottom: 14px;
+}
+
+.entry {
+  display: grid;
+  gap: 0 3ch;
+  grid-template-columns: 15ch 40ch minmax(0, 1fr);
+  margin-bottom: 30px;
+}
+
+.entry::before {
+  inset-block: -8px;
+}
+
+.entry-when {
+  color: var(--site-faint);
+}
+
+.entry .item-title {
+  font-size: 18px;
+  text-wrap: balance;
+}
+
+.entry-text > p {
+  max-width: 74ch;
+}
+
+.dashes > li {
+  max-width: 76ch;
+  padding-inline-start: 2ch;
+  position: relative;
+  text-wrap: pretty;
+}
+
+.dashes > li::before {
+  color: var(--site-accent-ink);
+  content: '-';
+  content: '-' / '';
+  left: 0;
+  position: absolute;
+}
+
+/* ── Blog ─────────────────────────────────────────────────────────────────*/
+
+.post-row {
+  align-items: center;
+  display: grid;
+  gap: 20px 5ch;
+  grid-template-columns: minmax(0, 1fr) 456px;
+  padding-block: 30px;
+}
+
+.post-row.post-bare {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.post-when {
+  color: var(--site-faint);
+}
+
+.post-row .item-title {
+  font-size: 30px;
+  letter-spacing: -0.015em;
+  line-height: 40px;
+  padding-block: 6px 8px;
+  text-wrap: balance;
+}
+
+.post-row p:last-child {
+  color: var(--ui-color-text-muted);
+  max-width: 68ch;
+  text-wrap: pretty;
+}
+
+.tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 3ch;
+}
+
+.tags :is(a, button) {
+  color: var(--ui-color-text-muted);
+  cursor: pointer;
+}
+
+.tags :is(a, button):hover,
+.tags [aria-current] {
+  color: var(--site-accent-ink);
+}
+
+.tags [aria-current] {
+  font-weight: 700;
+}
+
+/* ── A post ───────────────────────────────────────────────────────────────
+   One measure of 80 cells, centred. */
+
+.article {
+  margin-inline: auto;
+  max-width: 80ch;
+}
+
+.article-title {
+  color: var(--site-ink-strong);
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 38px;
+  padding-block: 8px;
+  text-wrap: balance;
+}
+
+.article-line {
+  margin-top: 13px;
+}
+
+.back {
+  color: var(--ui-color-text-muted);
+}
+
+.back:hover {
+  color: var(--site-accent-ink);
 }
 
 md-body {
   display: block;
 }
 
-/* Rendered markdown. Hand-written rather than @tailwindcss/typography: the
-   element set md-body allows is twenty tags, and matching the rest of the page
-   matters more than covering tags this site never emits.
-
-   One measure and one face. 16px Inter at 1.75 over 64ch is the post's whole
-   layout — the images are the only thing allowed wider. */
-.prose-site {
-  color: color-mix(in srgb, var(--ui-color-text) 85%, transparent);
-  font-family: var(--site-font-display);
-  font-size: 16px;
-  line-height: 1.75;
-}
-
-.prose-site > * + * {
-  margin-top: 1.4em;
-}
-
-/* The measure is on the children rather than on the container, because the one
-   thing on this page allowed to be wider than the words is a photograph: a
-   figure and a gallery take the whole column, everything else takes 64ch.
-
-   40.375em is 64ch in Inter, whose zero is 0.63em wide. `ch` would follow the
-   fallback face's narrower zero, and the column would grow when Inter lands. The
-   templates state their measures in `em` for the same reason. The mono stack never
-   changes face, so a code block keeps `ch`. */
 .prose-site > * {
-  max-width: 40.375em;
+  margin-top: 13px;
 }
 
-.prose-site > pre {
-  max-width: 64ch;
+.prose-site :is(h1, h2, h3, h4) {
+  color: var(--site-accent-ink);
+  font-size: 18px;
+  font-weight: 700;
+  padding-top: 26px;
+  scroll-margin-top: var(--site-bar);
+  text-wrap: balance;
 }
 
-.prose-site > figure,
-.prose-site > .md-gallery,
-.prose-site > hr {
-  max-width: none;
+.prose-site :is(h3, h4) {
+  font-size: inherit;
 }
 
-.prose-site h2,
-.prose-site h3,
-.prose-site h4 {
-  color: var(--ui-color-text);
+.prose-site :is(h1, h2, h3, h4)::before {
+  color: var(--site-faint);
+  content: '## ';
+  content: '## ' / '';
   font-weight: 500;
-  letter-spacing: -0.015em;
-  line-height: 1.2;
-  margin-top: 2.1em;
-  text-wrap: pretty;
 }
 
-.prose-site h2 {
-  font-size: 1.35em;
+.prose-site h1::before {
+  content: '# ';
+  content: '# ' / '';
 }
 
-.prose-site h3 {
-  font-size: 1.18em;
+.prose-site h3::before {
+  content: '### ';
+  content: '### ' / '';
 }
 
-.prose-site h4 {
-  font-size: 1.05em;
+.prose-site h4::before {
+  content: '#### ';
+  content: '#### ' / '';
 }
 
 .prose-site a {
-  color: var(--ui-color-primary);
+  color: var(--site-accent-ink);
   text-decoration: underline;
   text-decoration-thickness: 1px;
-  text-underline-offset: 3px;
+  text-underline-offset: 4px;
 }
 
 .prose-site a:hover {
-  color: var(--ui-color-primary-hover);
+  color: var(--site-ink-strong);
 }
 
 .prose-site strong {
-  font-weight: 600;
+  color: var(--site-ink-strong);
+  font-weight: 700;
+}
+
+.prose-site a strong {
+  color: inherit;
 }
 
 .prose-site em {
   font-style: italic;
 }
 
-/* A pull quote is the one place the accent carries prose, so it takes the deep
-   ramp step rather than the accent itself: at 16px the base accent clears 3:1
-   against the ground, which is a mark's ratio, not a paragraph's. */
 .prose-site blockquote {
-  border-inline-start: 2px solid var(--ui-color-accent);
-  color: var(--site-accent-quiet);
-  font-style: normal;
-  line-height: 1.7;
-  padding-inline-start: 1.1em;
+  font-style: italic;
+  padding-inline-start: 2ch;
+  position: relative;
 }
 
-.prose-site ul,
+.prose-site blockquote::before {
+  border-inline-start: 1px solid var(--ui-color-accent);
+  content: '';
+  inset-block: 4px;
+  inset-inline-start: 0;
+  position: absolute;
+}
+
+.prose-site blockquote > * + * {
+  margin-top: 13px;
+}
+
+.prose-site li {
+  padding-inline-start: 2ch;
+  position: relative;
+}
+
+.prose-site li::before {
+  color: var(--site-accent-ink);
+  content: '-';
+  content: '-' / '';
+  left: 0;
+  position: absolute;
+}
+
 .prose-site ol {
-  padding-inline-start: 1.35em;
+  counter-reset: item;
 }
 
-.prose-site ul {
-  list-style: disc;
+.prose-site ol > li {
+  counter-increment: item;
+  padding-inline-start: 4ch;
 }
 
-.prose-site ol {
-  list-style: decimal;
-}
-
-.prose-site li + li {
-  margin-top: 0.3em;
+.prose-site ol > li::before {
+  content: counter(item) '.';
 }
 
 .prose-site code {
-  background: var(--ui-color-surface);
-  border-radius: var(--site-radius-sm);
-  font-family: var(--site-font-mono);
-  font-size: 0.84em;
-  padding: 0.1em 0.35em;
+  color: var(--site-blue);
+  font: inherit;
+  overflow-wrap: anywhere;
 }
 
 .prose-site pre {
   background: var(--ui-color-surface);
-  border-radius: var(--site-radius);
-  box-shadow: 0 0 0 1px var(--ui-color-border);
   overflow-x: auto;
-  padding: 0.9em 1.1em;
+  padding: 14px 2ch;
 }
 
 .prose-site pre code {
-  background: none;
-  font-size: 0.82em;
-  padding: 0;
+  color: var(--ui-color-text);
+  overflow-wrap: normal;
+}
+
+.prose-site hr {
+  border: 0;
+  border-top: 1px solid var(--ui-color-border);
+  margin-block: 39px 26px;
+}
+
+.prose-site .md-table {
+  overflow-x: auto;
+}
+
+.prose-site table {
+  border-collapse: collapse;
+  width: 100%;
+}
+
+.prose-site :is(td, th) {
+  border-bottom: 1px solid var(--ui-color-border);
+  font-weight: 500;
+  padding: 5px 2ch 5px 0;
+  text-align: start;
+  vertical-align: top;
+}
+
+.prose-site th {
+  color: var(--site-accent-ink);
+  font-weight: 700;
 }
 
 /* ── Images in a post ─────────────────────────────────────────────────────
-   A box of the page's proportions with the photograph whole inside it, and the
-   same photograph blurred and darkened behind it filling what the shape leaves
-   over. `max-width: 100%` alone hands a square photograph the whole column,
-   which is a portrait the height of the window; cropping it to a rectangle
-   instead throws away the top and bottom of the picture. This does neither.
-
-   `md-body` reads a `#small`, `#medium` or `#wide` fragment off the image URL
-   and puts the class on the box, so a post can ask for a shorter or taller one
-   without any HTML in the markdown. */
+   A photograph is whole inside a box of the page's width, and the same photograph
+   blurred behind it fills what its shape leaves over. A `#small`, `#medium` or
+   `#wide` fragment on the address picks the height, in md-body.js. */
 
 .prose-site figure {
-  margin-inline: auto;
+  margin-block: 26px;
 }
 
 .prose-site .md-frame {
   align-items: center;
-  border-radius: var(--site-radius);
-  box-shadow: 0 0 0 1px var(--ui-color-border);
   display: flex;
   height: 420px;
   isolation: isolate;
   justify-content: center;
   overflow: hidden;
   position: relative;
-  width: 100%;
 }
 
 .prose-site .md-frame-fill {
@@ -792,24 +1221,8 @@ md-body {
   filter: blur(28px) brightness(0.55) saturate(1.15);
   inset: 0;
   position: absolute;
-  /* Wider than the box, so the blur has pixels to bleed from at the edges
-     instead of fading into the border. */
+  /* Wider than the box, so the blur has pixels to bleed from at the edges. */
   transform: scale(1.2);
-}
-
-.prose-site .md-frame > img {
-  border: 0;
-  border-radius: 0;
-  /* The box is 420px of a 64ch column and the file behind it is three times
-     that wide, so the picture in the page is a thumbnail and clicking it opens
-     the photograph. The pointer says so before the click. */
-  cursor: zoom-in;
-  height: auto;
-  max-height: 100%;
-  max-width: 100%;
-  object-fit: contain;
-  position: relative;
-  width: auto;
 }
 
 .prose-site .md-frame.md-img-small {
@@ -824,9 +1237,7 @@ md-body {
   height: 560px;
 }
 
-/* An image inside a sentence, which no box belongs around. */
 .prose-site img {
-  border-radius: var(--site-radius);
   cursor: zoom-in;
   display: block;
   height: auto;
@@ -836,11 +1247,20 @@ md-body {
   width: auto;
 }
 
-/* Two or three images the author put in one paragraph: a row, not a column of
-   three full-size photographs. */
+.prose-site .md-frame > img {
+  margin: 0;
+  max-height: 100%;
+  object-fit: contain;
+  position: relative;
+}
+
+.prose-site .md-img:focus-visible {
+  outline-offset: -4px;
+}
+
 .prose-site .md-gallery {
   display: grid;
-  gap: 11px;
+  gap: 2ch;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
 }
 
@@ -853,54 +1273,19 @@ md-body {
   height: 240px;
 }
 
-.prose-site hr {
-  background-image: linear-gradient(
-    90deg,
-    transparent,
-    var(--site-rule-soft) 48px,
-    var(--site-rule-soft) calc(100% - 48px),
-    transparent
-  );
-  border: 0;
-  height: 1px;
-  margin-block: 2.4em;
+.prose-site figcaption {
+  color: var(--ui-color-text-muted);
+  font-style: italic;
+  margin-top: 6px;
 }
 
-.prose-site table {
-  border-collapse: collapse;
-  display: block;
-  overflow-x: auto;
-  width: 100%;
-}
-
-.prose-site th,
-.prose-site td {
-  border: 1px solid var(--ui-color-border);
-  padding: 0.4em 0.7em;
-  text-align: start;
-}
-
-.prose-site th {
-  background: var(--ui-color-surface);
-  font-weight: 500;
-}
-
-/* ── Footnotes ───────────────────────────────────────────────────────────
-   `[^1]` in a sentence and `[^1]: the note` at the foot of the file, which is
-   what the imported posts were written in. The marker is a superscript link and
-   the notes are an ordered list under a rule: small, quiet, and the same measure
-   as the words, because an endnote is a smaller version of the paragraph it
-   belongs to rather than a different kind of thing.
-
-   `scroll-margin-top` is the pinned tab bar. Without it the anchor scrolls the
-   note to the top of the window, which is behind the bar. */
+/* ── Footnotes ────────────────────────────────────────────────────────────*/
 
 .prose-site .md-fn-ref {
-  font-size: 0.7em;
-  font-variant-numeric: tabular-nums;
+  font-size: 0.8em;
   /* A superscript with a line height of its own stretches the line it sits in. */
   line-height: 0;
-  scroll-margin-top: 86px;
+  scroll-margin-top: calc(var(--site-bar) + 28px);
 }
 
 .prose-site .md-fn-ref a {
@@ -912,59 +1297,32 @@ md-body {
   text-decoration: underline;
 }
 
-/* The one place on the site a link says "you are here": arriving at a note from
-   the text, and arriving back at the sentence from the note, both need to point
-   at which of eight rows was meant. */
-.prose-site .md-fn-ref:target a,
-.prose-site .md-footnotes li:target {
-  color: var(--ui-color-accent);
-}
-
 .prose-site .md-footnotes {
   color: var(--ui-color-text-muted);
-  font-size: 0.85em;
-  line-height: 1.65;
-  margin-top: 2.8em;
-}
-
-.prose-site .md-footnotes hr {
-  margin-block: 0 1.5em;
-}
-
-.prose-site .md-footnotes ol {
-  padding-inline-start: 1.5em;
 }
 
 .prose-site .md-footnotes li {
-  scroll-margin-top: 86px;
+  scroll-margin-top: calc(var(--site-bar) + 28px);
 }
 
 .prose-site .md-footnotes li + li {
-  margin-top: 0.6em;
+  margin-top: 8px;
+}
+
+/* Arriving at a note, or back at its sentence, points at the one that was meant. */
+.prose-site .md-fn-ref:target a,
+.prose-site .md-footnotes li:target {
+  background: var(--site-band);
+  color: var(--site-accent-ink);
 }
 
 .prose-site .md-fn-back {
   text-decoration: none;
 }
 
-.prose-site figcaption {
-  color: var(--ui-color-text-muted);
-  font-size: 0.72em;
-  letter-spacing: 0.01em;
-  margin-top: 0.55em;
-  text-align: start;
-}
-
-/* ── The image viewer ────────────────────────────────────────────────────
-   A post's photograph at the size of the window, on a veil rather than on a
-   replacement page. A native `<dialog>`, so Escape closes it, the focus stays
-   inside it and the page behind it is inert without a line of JavaScript for any
-   of the three — and so the darkening is `::backdrop`, which is the browser's
-   own layer between the two and needs no element of its own.
-
-   The dialog fills the window and is transparent: what the pointer lands on
-   almost everywhere in here is the veil, and the veil closes it. Only the
-   photograph does not. */
+/* ── The image viewer ─────────────────────────────────────────────────────
+   A native `<dialog>` that fills the window and is transparent. A click on it closes
+   it, and `::backdrop` is the veil. */
 
 .img-viewer {
   align-items: center;
@@ -990,8 +1348,7 @@ md-body {
   background-color: var(--site-veil);
 }
 
-/* The page under a modal dialog still scrolls behind it, which reads as the
-   photograph sliding over a moving background. */
+/* The page under a modal dialog still scrolls. */
 html:has(.img-viewer[open]) {
   overflow: hidden;
 }
@@ -1007,7 +1364,6 @@ html:has(.img-viewer[open]) {
 }
 
 .img-viewer-img {
-  border-radius: var(--site-radius);
   cursor: default;
   display: block;
   max-height: 100%;
@@ -1019,32 +1375,23 @@ html:has(.img-viewer[open]) {
 .img-viewer-caption {
   color: var(--site-veil-ink);
   flex-shrink: 0;
-  font-size: 12.5px;
-  letter-spacing: 0.01em;
-  max-width: 64ch;
+  font-style: italic;
+  max-width: 80ch;
   text-align: center;
 }
 
-/* On the veil rather than on the page, so it takes the veil's ink and not the
-   theme's — `.btn-icon` here would be a light grey button on a dark ground under
-   the light theme. */
 .img-viewer-close {
   align-items: center;
   background: transparent;
   border: 1px solid color-mix(in srgb, var(--site-veil-ink) 40%, transparent);
-  border-radius: var(--site-radius);
   color: var(--site-veil-ink);
   cursor: pointer;
   display: inline-flex;
   inset-block-start: 16px;
   inset-inline-end: 16px;
   justify-content: center;
-  padding: 7px;
+  padding: 9px;
   position: fixed;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    border-color 140ms ease;
 }
 
 .img-viewer-close svg {
@@ -1053,121 +1400,226 @@ html:has(.img-viewer[open]) {
 }
 
 .img-viewer-close:hover {
-  background-color: color-mix(in srgb, var(--site-veil-ink) 14%, transparent);
   border-color: var(--site-veil-ink);
   color: var(--site-veil-ink-strong);
 }
 
-/* ── A new build is on the origin ─────────────────────────────────────────
-   Bottom of the viewport rather than the top: the site's own header is up
-   there, and a bar that pushes the page down moves the line somebody is
-   reading. Above the image viewer's veil is deliberately not wanted, so no
-   z-index of its own. */
+/* ── Notices ──────────────────────────────────────────────────────────────*/
+
+.notice {
+  padding-block: 26px;
+}
 
 .build-notice {
   align-items: center;
   background: var(--ui-color-surface-raised);
-  border: 1px solid var(--ui-color-border);
-  border-radius: var(--site-radius);
   bottom: 16px;
-  box-shadow: 0 6px 24px color-mix(in srgb, var(--ui-color-text) 12%, transparent);
-  color: var(--ui-color-text);
+  box-shadow: 0 0 0 1px var(--ui-color-border);
   display: flex;
-  font-size: 13px;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 8px 2ch;
   inset-inline: 16px;
   justify-content: center;
   margin-inline: auto;
-  padding: 10px 14px;
+  padding: 10px 2ch;
   position: fixed;
   width: fit-content;
+  z-index: 5;
+}
+
+/* ── The list of keys ─────────────────────────────────────────────────────*/
+
+.panel {
+  background: var(--ui-color-canvas);
+  box-shadow: 0 0 0 1px var(--ui-color-accent);
+  max-height: 100%;
+  max-width: 62ch;
+  overflow-y: auto;
+  padding: 22px 3ch 24px;
+  width: 100%;
+}
+
+.panel.panel-small {
+  max-width: 340px;
+}
+
+.panel-head {
+  align-items: center;
+  display: flex;
+  justify-content: space-between;
+  padding-bottom: 14px;
+}
+
+.keys-list > div {
+  display: grid;
+  gap: 0 2ch;
+  grid-template-columns: 17ch minmax(0, 1fr);
+  padding-block: 3px;
+}
+
+.keys-list dt {
+  display: flex;
+  gap: 0.8ch;
+}
+
+/* ── Buttons ──────────────────────────────────────────────────────────────*/
+
+.btn {
+  align-items: center;
+  box-shadow: inset 0 0 0 1px var(--ui-color-border);
+  color: var(--ui-color-text);
+  cursor: pointer;
+  display: inline-flex;
+  gap: 1ch;
+  justify-content: center;
+  line-height: 36px;
+  padding-inline: 3ch;
+  transition:
+    background-color 0.15s,
+    color 0.15s;
+  white-space: nowrap;
+}
+
+.btn-primary {
+  box-shadow: inset 0 0 0 1px var(--ui-color-accent);
+  color: var(--site-accent-ink);
+}
+
+.btn:hover:not(:disabled),
+.btn.item-target:focus-visible {
+  background: var(--ui-color-accent);
+  color: var(--ui-color-primary-contrast);
+}
+
+.btn:disabled,
+.btn-icon:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.btn-icon {
+  align-items: center;
+  box-shadow: inset 0 0 0 1px var(--ui-color-border);
+  color: var(--ui-color-text-muted);
+  cursor: pointer;
+  display: inline-flex;
+  height: 30px;
+  justify-content: center;
+  width: 30px;
+}
+
+.btn-icon svg {
+  height: 14px;
+  width: 14px;
+}
+
+.btn-icon:hover:not(:disabled) {
+  background: var(--ui-color-accent);
+  color: var(--ui-color-primary-contrast);
+}
+
+/* A delete that waits for its second press. */
+.btn-armed {
+  box-shadow: inset 0 0 0 1px var(--site-danger);
+  color: var(--site-danger);
+}
+
+.btn-armed:hover:not(:disabled) {
+  background: var(--site-danger);
 }
 
 /* ── Editing ──────────────────────────────────────────────────────────────
-   The editors are six forms with the same field, the same label and the same
-   error paragraph in every one of them, and `ui-field` takes its classes as
-   strings. Written once here rather than as forty repeated utility strings in
-   the markup, for the reason `.prose-site` is here: this file is the one
-   stylesheet both the browser JIT and the CLI read. */
+   What can be edited in place is outlined, dashed, in the accent. It is the one
+   dashed line on the site. The editors share one field, one label and one error, and
+   `ui-field` takes their classes as strings. */
 
-/* Anything that can be edited in place is outlined, dashed, in the accent —
-   the one state on the site drawn with a dashed line, so it cannot be mistaken
-   for a border that was always there.
-
-   The inset is here and not in the markup. It used to be `-mx-3.5 px-3.5 py-3`
-   repeated at four call sites, which is four chances for them to drift, and
-   they had: the dashed box round a project row, a CV entry, a release and the
-   rail's profile were each measured from a different edge. One rule, one
-   distance, every page.
-
-   `display` is deliberately not set: three of the four call sites are flex
-   containers and the box is the same element as the layout. */
 .edit-target {
-  --edit-inset: 12px;
-  background-color: color-mix(in srgb, var(--ui-color-accent) 4%, transparent);
-  border-radius: var(--site-radius);
-  margin-inline: calc(var(--edit-inset) * -1);
-  outline: 1px dashed color-mix(in srgb, var(--ui-color-accent) 38%, transparent);
-  padding: var(--edit-inset);
-  transition:
-    background-color 140ms ease,
-    outline-color 140ms ease;
+  outline: 1px dashed color-mix(in srgb, var(--ui-color-accent) 50%, transparent);
+  outline-offset: 10px;
 }
 
-/* The pointer answers on the box, not on a row wash underneath it: in edit mode
-   the row is the editable unit, so `.row`'s hover is off wherever this is on and
-   this is the only thing that lights up. */
-@media (hover: hover) {
-  .edit-target:hover {
-    background-color: color-mix(in srgb, var(--ui-color-accent) 9%, transparent);
-    outline-color: var(--ui-color-accent);
-  }
+/* An item draws its own row, so its box sits on that row's edge. */
+.item.edit-target {
+  outline-offset: 0;
 }
 
-/* Reached by keyboard, the box says so too — otherwise tabbing into a row's
-   tools moves the focus ring with nothing around it to say what it belongs to. */
-.edit-target:focus-within {
+.item.edit-target::before {
+  border-color: transparent;
+  inset-inline: 0;
+}
+
+.edit-target.project,
+.edit-target.post-row,
+.edit-target.work,
+.edit-target.entry {
+  margin-inline: -2ch;
+  padding-inline: 2ch;
+}
+
+.edit-target.project,
+.edit-target.entry {
+  margin-bottom: 10px;
+}
+
+.edit-target.entry {
+  padding-block: 8px;
+}
+
+.edit-target.entry::before {
+  inset-block: 0;
+}
+
+.edit-target.work {
+  margin-block: 14px;
+  padding-block: 20px;
+}
+
+.edit-target.project .project-number {
+  display: none;
+}
+
+.edit-target:is(:hover, :focus-within, :focus-visible) {
   outline-color: var(--ui-color-accent);
 }
 
-/* The rail is 252px wide with 20px of page beside it, so it gets the inset one
-   step down. Scoped to the element rather than set as a class in the template:
-   an arbitrary-property utility is compiled from what Tailwind can see, and in
-   dev mode it never sees a template that is fetched at runtime. */
-links-editor .edit-target,
-links-editor .edit-open {
-  --edit-inset: 8px;
-}
-
-/* The cluster of icon buttons on an editable row. Its own class because the
-   gap between the tools and the gap between the tools and the content are two
-   different measurements, and every row got them right only by copying. */
 .edit-tools {
   align-items: center;
   display: flex;
-  flex-shrink: 0;
+  flex-wrap: wrap;
   gap: 6px;
 }
 
-.edit-panel {
-  --edit-panel-pad: 14px;
-  background: var(--ui-color-surface);
-  border-radius: var(--site-radius);
-  box-shadow: 0 0 0 1px var(--ui-color-border);
-  padding: var(--edit-panel-pad);
+/* The tools of an item, on a line of their own under it. */
+.item > .edit-tools {
+  grid-column: 1 / -1;
+  justify-content: flex-end;
+  padding-top: 8px;
 }
 
-/* An editor that opened in place of a row stands where that row's dashed box
-   stood, not where the text column starts — otherwise saving and cancelling
-   moves the block 12px sideways under the pointer. Same inset, same edge. */
+.edit-bar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 2ch;
+  padding-bottom: 20px;
+}
+
 .edit-open {
   display: block;
-  margin-inline: calc(var(--edit-inset, 12px) * -1);
+}
+
+.edit-panel {
+  --edit-panel-pad: 20px;
+  background: var(--ui-color-surface);
+  border-inline-start: 3px solid var(--ui-color-accent);
+  margin-block: 13px;
+  padding: var(--edit-panel-pad);
+  position: relative;
 }
 
 .edit-grid {
   display: grid;
-  gap: 12px;
+  gap: 14px 3ch;
 }
 
 @media (min-width: 640px) {
@@ -1177,41 +1629,42 @@ links-editor .edit-open {
 }
 
 .edit-label {
-  color: color-mix(in srgb, var(--ui-color-text) 70%, transparent);
+  color: var(--ui-color-text-muted);
   display: block;
-  font-size: 12px;
-  margin-bottom: 5px;
 }
 
 .edit-input,
 .edit-area {
-  background: var(--ui-color-surface);
+  background: var(--ui-color-canvas);
   border: 1px solid var(--ui-color-border);
-  border-radius: var(--site-radius);
+  border-radius: 0;
   caret-color: var(--ui-color-accent);
   color: var(--ui-color-text);
   display: block;
   font: inherit;
-  font-size: 14px;
-  min-height: 36px;
-  padding: 6px 10px;
+  min-height: 38px;
+  padding: 5px 1.2ch;
   width: 100%;
 }
 
 .edit-area {
-  line-height: 1.6;
   min-height: 90px;
   resize: vertical;
 }
 
+.edit-input::placeholder {
+  color: var(--site-faint);
+}
+
 .edit-input:hover,
 .edit-area:hover {
-  border-color: color-mix(in srgb, var(--ui-color-text) 45%, transparent);
+  border-color: var(--site-faint);
 }
 
 .edit-input:focus,
 .edit-area:focus {
   border-color: var(--ui-color-accent);
+  box-shadow: inset 0 0 0 1px var(--ui-color-accent);
   outline: none;
 }
 
@@ -1227,42 +1680,40 @@ links-editor .edit-open {
 
 .edit-error {
   color: var(--site-danger);
-  font-size: 12px;
-  font-weight: 500;
-  margin-top: 4px;
+  margin-top: 2px;
 }
 
 .edit-hint {
-  color: var(--ui-color-text-muted);
-  font-size: 12px;
-  margin-top: 4px;
+  color: var(--site-faint);
+  margin-top: 2px;
 }
 
 .edit-check {
   align-items: center;
-  color: var(--ui-color-text);
   display: flex;
-  font-size: 14px;
-  gap: 7px;
+  gap: 1ch;
 }
 
-/* Save and cancel, at the foot of every editor. The rule above them is what
-   separates the buttons from the last field: without it the pair reads as one
-   more row of the form. It is inset by the panel's own padding so it runs the
-   panel's full width rather than the form's. */
+:is(input[type='checkbox'], input[type='range']) {
+  accent-color: var(--ui-color-accent);
+}
+
 .edit-actions {
   --pad: var(--edit-panel-pad, 0px);
-  border-top: 1px solid var(--site-rule-soft);
+  border-top: 1px solid var(--ui-color-border);
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 1.5ch;
   margin-inline: calc(var(--pad) * -1);
   margin-top: var(--pad);
-  padding: var(--pad) var(--pad) 0;
+  padding: 14px var(--pad) 0;
 }
 
-/* A block that is a group of rows in a form — a list of links, a set of
-   sub-fields — labelled and separated from the fields above it. */
+.panel .edit-actions {
+  border: 0;
+  margin-top: 6px;
+}
+
 .edit-group {
   display: grid;
   gap: 8px;
@@ -1271,124 +1722,282 @@ links-editor .edit-open {
 .edit-row {
   align-items: start;
   display: flex;
-  gap: 8px;
+  gap: 1ch;
 }
 
-/* ── Buttons ──────────────────────────────────────────────────────────────
-   Nocturne's primary action is an accent outline on transparent, never a
-   filled rectangle: the accent is a line here, and a solid accent button at
-   the top of a page of hairlines is the one element that would not belong to
-   the same drawing. */
+.edit-row .btn-icon {
+  height: 38px;
+}
 
-.btn {
+.edit-links {
+  display: block;
+  max-width: 62ch;
+  padding-top: 34px;
+}
+
+.edit-links li {
   align-items: center;
-  background: transparent;
-  border: 1px solid transparent;
-  border-radius: var(--site-radius);
-  color: var(--ui-color-text);
-  cursor: pointer;
-  display: inline-flex;
-  font-size: 13px;
-  font-weight: 500;
-  gap: 6px;
-  justify-content: center;
-  letter-spacing: 0.01em;
-  line-height: 1.2;
-  padding: 6px 11px;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    border-color 140ms ease;
-  white-space: nowrap;
+  display: flex;
+  gap: 1ch;
 }
 
-.btn:disabled {
-  cursor: default;
-  opacity: 0.45;
+.edit-thumb {
+  box-shadow: 0 0 0 1px var(--ui-color-border);
+  flex: none;
+  object-fit: cover;
 }
 
-.btn-primary {
-  border-color: var(--ui-color-accent);
-  color: var(--ui-color-accent);
+.edit-tabs {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 1ch;
+  padding-bottom: 8px;
 }
 
-.btn-primary:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--ui-color-accent) 12%, transparent);
-}
-
-.btn-primary:active:not(:disabled) {
-  background-color: color-mix(in srgb, var(--ui-color-accent) 22%, transparent);
-}
-
-.btn-quiet {
-  border-color: var(--ui-color-border);
+.edit-tabs [aria-pressed] {
   color: var(--ui-color-text-muted);
+  cursor: pointer;
+  line-height: 30px;
+  padding-inline: 1ch;
 }
 
-.btn-quiet:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--ui-color-text) 7%, transparent);
-  color: var(--ui-color-text);
+.edit-tabs [aria-pressed='true'] {
+  background: var(--ui-color-accent);
+  color: var(--ui-color-primary-contrast);
+  font-weight: 700;
 }
 
-.btn-danger {
-  border-color: var(--ui-color-border);
-  color: var(--site-danger);
-}
-
-.btn-danger:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--site-danger) 12%, transparent);
-}
-
-.btn-icon {
-  align-items: center;
-  background: transparent;
+.edit-preview {
+  background: var(--ui-color-canvas);
   border: 1px solid var(--ui-color-border);
-  border-radius: var(--site-radius);
-  color: var(--ui-color-text-muted);
-  cursor: pointer;
-  display: inline-flex;
-  justify-content: center;
-  padding: 6px;
-  transition:
-    background-color 140ms ease,
-    color 140ms ease,
-    border-color 140ms ease;
-}
-
-.btn-icon:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--ui-color-text) 7%, transparent);
-  color: var(--ui-color-text);
-}
-
-.btn-icon:disabled {
-  cursor: default;
-  opacity: 0.35;
-}
-
-/* A destructive icon button that has been armed and is waiting for the second
-   click. The danger colour is a line and a glyph here, not a fill, for the same
-   reason the primary action is. */
-.btn-armed {
-  border-color: var(--site-danger);
-  color: var(--site-danger);
-}
-
-.btn-armed:hover:not(:disabled) {
-  background-color: color-mix(in srgb, var(--site-danger) 12%, transparent);
-  color: var(--site-danger);
-}
-
-/* Interaction states are the system's, not the browser's. */
-:focus-visible {
-  outline: 2px solid var(--ui-color-accent);
-  outline-offset: 2px;
-}
-
-::selection {
-  background: color-mix(in srgb, var(--ui-color-accent) 30%, transparent);
+  min-height: 8rem;
+  padding: 0 1.2ch 13px;
 }
 
 image-field,
 md-editor {
   display: block;
+}
+
+links-editor {
+  display: grid;
+  gap: 13px;
+}
+
+/* ── Arriving ─────────────────────────────────────────────────────────────
+   A page prints itself line by line, and a cover paints itself top to bottom. `--i`
+   is a line's turn. `--played` is how much of it the reader has already seen, which
+   entrance.js sets when the script takes over a document that was on screen. */
+
+.print {
+  animation: print 0.55s steps(40) calc(var(--i, 0) * 60ms + 0.15s - var(--played, 0ms)) backwards;
+}
+
+@keyframes print {
+  from {
+    clip-path: inset(0 100% 0 -5ch);
+  }
+
+  to {
+    clip-path: inset(0 -2ch 0 -5ch);
+  }
+}
+
+.cover-pixels {
+  animation: paint 1s steps(20) calc(0.1s - var(--played, 0ms)) backwards;
+}
+
+@keyframes paint {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+
+  to {
+    clip-path: inset(0);
+  }
+}
+
+/* ── Narrower ─────────────────────────────────────────────────────────────*/
+
+@media (max-width: 1180px) {
+  .hero-portrait {
+    aspect-ratio: 164 / 142;
+    height: auto;
+    right: -24px;
+    top: 16px;
+    width: 46vw;
+  }
+
+  .say {
+    max-width: 56%;
+  }
+
+  .hero-name {
+    font-size: clamp(60px, 8vw, 92px);
+    line-height: 0.94;
+  }
+
+  .hero-line {
+    font-size: 20px;
+    line-height: 30px;
+  }
+
+  .item::before,
+  .project::before {
+    inset-inline: -2ch;
+  }
+
+  .project > .project-number {
+    display: none;
+  }
+
+  .project {
+    grid-template-columns: minmax(0, 1fr) 27ch 11ch;
+  }
+
+  .project-text {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .project-numbers {
+    grid-column: 2;
+    grid-row: 1 / 3;
+  }
+
+  .project-year {
+    grid-column: 3;
+    grid-row: 1 / 3;
+  }
+
+  .entry {
+    grid-template-columns: 15ch minmax(0, 1fr);
+  }
+
+  .entry-text {
+    grid-column: 2;
+    padding-top: 6px;
+  }
+
+  .work {
+    grid-template-columns: min(46vw, 504px) minmax(0, 1fr);
+  }
+
+  .post-row {
+    grid-template-columns: minmax(0, 1fr) 38vw;
+  }
+}
+
+@media (max-width: 860px) {
+  .frame {
+    padding-inline: 20px;
+  }
+
+  .path,
+  .top .whose {
+    display: none;
+  }
+
+  .top > .frame {
+    justify-content: space-between;
+  }
+
+  .hero {
+    min-height: 0;
+  }
+
+  .hero-portrait {
+    right: -34px;
+    top: -14px;
+    width: min(118vw, 560px);
+  }
+
+  .say {
+    max-width: none;
+    padding-top: min(76vw, 370px);
+    width: 100%;
+  }
+
+  .hero-name {
+    font-size: clamp(56px, 17vw, 92px);
+    margin-inline-start: -3px;
+  }
+
+  .item::before,
+  .project::before {
+    inset-inline: -20px;
+  }
+
+  .project,
+  .work,
+  .entry,
+  .post-row {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  :is(.project, .entry) > * {
+    grid-column: 1;
+    grid-row: auto;
+  }
+
+  .project-year {
+    padding-top: 0;
+    text-align: start;
+  }
+
+  .project-year span {
+    display: inline;
+    margin-inline-start: 2ch;
+  }
+
+  .post-row > pixel-cover {
+    order: -1;
+  }
+
+  .links a {
+    min-height: 36px;
+  }
+
+  .work .item-title {
+    font-size: 28px;
+    line-height: 36px;
+  }
+
+  .post-row .item-title {
+    font-size: 24px;
+    line-height: 32px;
+  }
+}
+
+@media (max-width: 480px) {
+  .top > .frame {
+    column-gap: 1ch;
+  }
+
+  .top-end {
+    gap: 1.5ch;
+  }
+}
+
+/* ── Less motion ──────────────────────────────────────────────────────────*/
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    animation: none !important;
+    transition: none !important;
+  }
+}
+
+/* ── On paper ─────────────────────────────────────────────────────────────*/
+
+@media print {
+  .top,
+  .foot,
+  .hero-portrait,
+  .player {
+    display: none;
+  }
 }

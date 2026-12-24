@@ -1,16 +1,11 @@
 <div class="flex items-start gap-3">
-  <div
-    *if="url"
-    class="portrait shrink-0 bg-surface {{ previewClass }}"
-  >
-    <img [src]="url" alt="" class="size-full object-cover" />
-  </div>
+  <img *if="url" [src]="url" alt="" class="edit-thumb {{ previewClass }}" />
 
   <div class="min-w-0 flex-1">
     <div class="flex flex-wrap gap-2">
       <button
         type="button"
-        class="btn btn-quiet"
+        class="btn"
         (click)="choose()"
         [?disabled]="disabled"
         [aria-labelledby]="labelledByAttr"
@@ -20,7 +15,7 @@
         {{ buttonLabel }}
       </button>
 
-      <button *if="url" type="button" class="btn btn-quiet" (click)="clear()" [?disabled]="disabled">
+      <button *if="url" type="button" class="btn" (click)="clear()" [?disabled]="disabled">
         {{ t('editor.removeImage') }}
       </button>
     </div>

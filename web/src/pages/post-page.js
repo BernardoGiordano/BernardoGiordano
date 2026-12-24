@@ -13,6 +13,7 @@ import { BLOG } from '../services/blog-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
 import { VISITS } from '../services/visits-service.js';
 import { EditOutlet } from '../components/edit-outlet.js';
+import { printPage } from '../entrance.js';
 import { failureKey } from '../forms.js';
 import { tagPath } from '../routes.js';
 // Imported for the side effect, and absent from `uses` below: md-body owns its
@@ -56,6 +57,8 @@ export class PostPage extends SignalElement {
    * reader who can open one is its author.
    */
   onMount() {
+    printPage(this.lifetime);
+
     const stop = effect(() => {
       const slug = this.#post.value?.slug ?? '';
       untracked(() => inject(VISITS).record('post', slug));

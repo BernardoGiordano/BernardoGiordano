@@ -8,7 +8,7 @@ import { join, resolve } from 'node:path';
  * Two trees, one rule: nothing the browser fetches comes from a second origin.
  * `web/vendor/` is the modules the import map pins with an integrity hash, so a
  * changed hash has to be written back into `index.html` as well. `web/fonts/` is
- * Inter, which the stylesheet reaches by name and no document names — its hashes
+ * Victor Mono, which the stylesheet reaches by name and no document names — its hashes
  * are recorded so a silent change in the package is visible in a diff, not
  * because anything enforces them.
  */

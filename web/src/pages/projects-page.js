@@ -4,7 +4,9 @@ import { CONTENT } from '../services/content-service.js';
 import { PROJECTS } from '../services/projects-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
 import { EditOutlet } from '../components/edit-outlet.js';
-import { compactNumber, relativeTime } from '../format.js';
+import { SiteHero } from '../components/site-hero.js';
+import { printPage } from '../entrance.js';
+import { compactNumber, relativeTime, wholeNumber } from '../format.js';
 import { failureKey, moved } from '../forms.js';
 
 /** @import { ReadonlySignal } from '@preact/signals-core' */
@@ -30,8 +32,17 @@ export class ProjectsPage extends SignalElement {
    */
   rows = signal([]);
 
+  onMount() {
+    printPage(this.lifetime);
+  }
+
   get canEdit() {
     return inject(EDIT_MODE).isOn;
+  }
+
+  /** The sums over every repository the site's accounts own, not over this list. */
+  get totals() {
+    return inject(CONTENT).totals;
   }
 
   get errorMessage() {
@@ -39,7 +50,7 @@ export class ProjectsPage extends SignalElement {
   }
 
   /**
-   * The one download figure a card prints, and where it came from.
+   * The one download figure a row prints, and where it came from.
    *
    * Three sources, in the order they overrule each other. A registry stands in
    * for GitHub rather than adding to it: a library is installed and an image is
@@ -58,8 +69,8 @@ export class ProjectsPage extends SignalElement {
     }
     // `?? null` rather than a plain read: the static tree and the API are deployed
     // as two steps, so a page can be newer than the process answering it and a field
-    // the backend has not started sending yet arrives as `undefined`. That is a card
-    // without a downloads chip, not a render that throws and leaves the tab blank.
+    // the backend has not started sending yet arrives as `undefined`. That is a row
+    // without a download count, not a render that throws and leaves the tab blank.
     const fromRegistry = project.packageStats ?? null;
     if (fromRegistry !== null && fromRegistry.downloads !== null) {
       return {
@@ -74,55 +85,58 @@ export class ProjectsPage extends SignalElement {
     return null;
   }
 
+  /** The count as the row prints it, or '' for none yet. @param {Project} project */
+  downloadCount(project) {
+    const count = this.downloads(project)?.count ?? 0;
+    return count === 0 ? '' : compactNumber(count);
+  }
+
   /**
-   * The plain chips: what it runs on, what kind of thing it is, and what the
-   * licence is. Facts with no number in them, so they carry no icon — a glyph
-   * beside "Nintendo 3DS" would be decoration, and the row already has five
-   * other chips competing for the eye.
-   *
-   * One array rather than three loops in the template because the separators
-   * are gone: what used to be a generated line with middots in it — and a
-   * middot with nothing after it is what makes a generated line look
-   * generated — is now one chip per fact, and a chip that has nothing to say
-   * is simply absent.
+   * Which registry counted the downloads, for the row's tooltip.
    *
    * @param {Project} project
    */
-  tags(project) {
-    const tags = [...project.platforms];
-    if (project.kind !== '') tags.push(this.#capitalise(project.kind));
-    // Where the download number came from, when it did not come from GitHub.
-    // Here rather than beside the count because it is a fact about the project —
-    // this is a thing you install — and the chip that carries the number has
-    // room for a number.
+  downloadsLabel(project) {
+    const downloads = this.downloads(project);
+    if (downloads === null) return '';
+    const count = compactNumber(downloads.count);
+    return downloads.source === ''
+      ? t('projects.downloadsCount', { count })
+      : t('projects.downloadsFrom', { count, source: downloads.source });
+  }
+
+  /**
+   * What kind of thing it is, where it installs from, and its status when that is
+   * worth reading: every row is active until it says otherwise.
+   *
+   * @param {Project} project
+   */
+  kindLine(project) {
     const registry = project.packageStats?.registry ?? '';
-    if (registry !== '') tags.push(t(`projects.registry${this.#capitalise(registry)}`));
-    tags.push(this.#licence(project));
-    return tags;
+    return [
+      this.#capitalise(project.kind),
+      registry === '' ? '' : t(`projects.registry${this.#capitalise(registry)}`),
+      project.status === 'active' ? '' : t(`projects.status${this.#capitalise(project.status)}`),
+    ]
+      .filter((part) => part !== '')
+      .join(', ');
   }
 
   /**
-   * The licence GitHub reports, in place of the words "Open source". Both say
-   * the source is open; only one says what may be done with it, which is the
-   * question anybody reading that chip actually has — and an SPDX id is four
-   * characters where the phrase was eleven.
-   *
-   * The phrase survives as the fallback, for a repository whose licence the
-   * poller could not read and for the projects that have no repository at all.
-   * A row that simply dropped the chip would read as closed source.
+   * The licence GitHub reports. "Open source" stands in for a repository whose licence
+   * the poller could not read and for a project with no repository, because a row that
+   * said nothing would read as closed.
    *
    * @param {Project} project
    */
-  #licence(project) {
+  licence(project) {
     if (!project.openSource) return t('projects.closedSource');
-    const licence = project.stats?.license ?? '';
-    return licence === '' ? t('projects.openSource') : licence;
+    return project.stats?.license || t('projects.openSource');
   }
 
   /**
-   * The star count, on its own, for the chip that is also the invitation to add
-   * one. Zero is left out for the reason a fork count of zero is: a stat nobody
-   * has yet is not a stat, and "0" beside a gold star reads as a verdict.
+   * Zero is left out: a stat nobody has yet is not a stat, and "0" beside a gold star
+   * reads as a verdict.
    *
    * @param {Project} project
    */
@@ -132,92 +146,29 @@ export class ProjectsPage extends SignalElement {
     return compactNumber(stars);
   }
 
-  /**
-   * What the star chip is called, since what it shows is a number and what it
-   * does is not obvious from one: the count first, because that is what the
-   * pointer is over, then the action.
-   *
-   * @param {Project} project
-   */
+  /** @param {Project} project */
   starLabel(project) {
     return t('projects.starCta', { count: compactNumber(project.stats?.stars ?? 0) });
   }
 
-  /**
-   * The chips that carry a number: the figure in the mono face with tabular
-   * figures, and a small coloured mark to say which figure it is. The word the
-   * number used to be followed by moves to the chip's title — at 11px, six
-   * labelled counts in a row are a paragraph, and the icon says the same thing
-   * in one glyph.
-   *
-   * @param {Project} project
-   */
-  metrics(project) {
-    /** @type {{ key: string, text: string, icon: string, mark: string, label: string }[]} */
-    const metrics = [];
-
-    const downloads = this.downloads(project);
-    if (downloads !== null && downloads.count > 0) {
-      const count = compactNumber(downloads.count);
-      metrics.push({
-        key: 'downloads',
-        text: count,
-        icon: 'download',
-        mark: 'mark-downloads',
-        // Which registry counted them, in the title rather than in the chip: the
-        // chip has room for a number and the word beside it would be the fourth
-        // thing competing for a row that already carries five.
-        label:
-          downloads.source === ''
-            ? t('projects.downloadsCount', { count })
-            : t('projects.downloadsFrom', { count, source: downloads.source }),
-      });
-    }
-
-    if (project.stats?.forks) {
-      metrics.push({
-        key: 'forks',
-        text: compactNumber(project.stats.forks),
-        icon: 'gitFork',
-        mark: 'mark-forks',
-        label: t('projects.forksCount', { count: compactNumber(project.stats.forks) }),
-      });
-    }
-
-    if (project.stats?.lastReleaseAt) {
-      // The tag and when it went out are one fact — "v5.1.0, twelve days ago" —
-      // and a version with no date is trivia while a date with no version does
-      // not say what shipped. A repository that tags nothing keeps the date on
-      // its own.
-      const when = relativeTime(project.stats.lastReleaseAt);
-      const tag = project.stats.lastReleaseTag ?? '';
-      metrics.push({
-        key: 'release',
-        text: tag === '' ? when : `${tag} ${when}`,
-        icon: 'clock',
-        mark: 'mark-quiet',
-        label: tag === '' ? t('projects.lastRelease', { when }) : t('projects.lastReleaseTagged', { tag, when }),
-      });
-    }
-
-    if (project.stats?.firstCommitAt) {
-      const year = project.stats.firstCommitAt.slice(0, 4);
-      metrics.push({
-        key: 'since',
-        text: year,
-        icon: 'calendar',
-        mark: 'mark-quiet',
-        label: t('projects.since', { year }),
-      });
-    }
-
-    return metrics;
+  /** The year of the first commit. @param {Project} project */
+  firstYear(project) {
+    return project.stats?.firstCommitAt?.slice(0, 4) ?? '';
   }
 
-  /** The accent is for what is alive; everything else is muted. */
-  /** @param {Project} project */
-  statusClasses(project) {
-    return project.status === 'archived' ? 'text-ink/52' : 'text-accent';
+  /** @param {number | null | undefined} value */
+  compact(value) {
+    return compactNumber(value);
+  }
+
+  /** @param {number | null | undefined} value */
+  whole(value) {
+    return wholeNumber(value);
+  }
+
+  /** @param {string | null | undefined} iso */
+  ago(iso) {
+    return relativeTime(iso);
   }
 
   /** The profile's own GitHub address, for the row under the list. */
@@ -228,11 +179,6 @@ export class ProjectsPage extends SignalElement {
   /** @param {string} value */
   #capitalise(value) {
     return value.charAt(0).toUpperCase() + value.slice(1);
-  }
-
-  /** @param {Project} project */
-  statusLabel(project) {
-    return t(`projects.status${project.status.charAt(0).toUpperCase()}${project.status.slice(1)}`);
   }
 
   /** @param {Project} project */
@@ -337,5 +283,5 @@ await defineComponent({
   tag: 'projects-page',
   element: ProjectsPage,
   module: import.meta.url,
-  uses: [EditOutlet],
+  uses: [EditOutlet, SiteHero],
 });

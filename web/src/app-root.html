@@ -5,9 +5,9 @@
   <button type="button" class="btn btn-primary" (click)="reload()">{{ t('site.reload') }}</button>
 </div>
 
-<div *if="startFailed" class="flex min-h-screen flex-col items-center justify-center gap-3 text-[13px] text-muted" role="alert">
+<div *if="startFailed" class="flex min-h-screen flex-col items-center justify-center gap-3 text-muted" role="alert">
   <p>{{ t('site.startFailed') }}</p>
-  <button type="button" class="btn btn-quiet" (click)="reload()">{{ t('site.reload') }}</button>
+  <button type="button" class="btn" (click)="reload()">{{ t('site.reload') }}</button>
 </div>
 
-<main class="{{ startFailed ? '' : 'min-h-screen' }} text-ink"></main>
+<div data-outlet class="{{ startFailed ? '' : 'min-h-screen' }}"></div>

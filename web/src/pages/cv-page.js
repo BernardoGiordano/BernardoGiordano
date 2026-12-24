@@ -3,6 +3,7 @@ import { SignalElement, defineComponent, signal, inject, t } from '@srljs/core';
 import { CV } from '../services/cv-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
 import { EditOutlet } from '../components/edit-outlet.js';
+import { printPage } from '../entrance.js';
 import { failureKey, moved } from '../forms.js';
 
 /** @import { ReadonlySignal } from '@preact/signals-core' */
@@ -30,12 +31,41 @@ export class CvPage extends SignalElement {
    */
   sections = signal([]);
 
+  onMount() {
+    printPage(this.lifetime);
+  }
+
   get canEdit() {
     return inject(EDIT_MODE).isOn;
   }
 
   get errorMessage() {
     return this.errorKey.value === '' ? '' : t(this.errorKey.value);
+  }
+
+  /**
+   * An entry's text, a line to a list item.
+   *
+   * @param {CvItem} item
+   */
+  lines(item) {
+    return item.detail
+      .split('\n')
+      .map((line) => line.trim())
+      .filter((line) => line !== '');
+  }
+
+  /**
+   * An entry's turn to print, counted down the page. The page is long, so the count
+   * stops where the first screen ends.
+   *
+   * @param {CvSection} section
+   * @param {number} index
+   */
+  turn(section, index) {
+    const sections = this.sections.value;
+    const before = sections.slice(0, sections.indexOf(section)).reduce((sum, { items }) => sum + items.length, 0);
+    return Math.min((before + index) * 2, 18);
   }
 
   /* ── Sections ───────────────────────────────────────────────────────────── */

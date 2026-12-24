@@ -1,20 +1,12 @@
 {
   "site": {
-    "name": "Bernardo Giordano",
-    "theme": "Theme",
-    "themeLight": "Light",
-    "themeDark": "Dark",
-    "themeSystem": "System",
     "copyEmail": "Copy email address",
     "copied": "Copied",
-    "builtWith": "Built with srl",
-    "now": "Now",
-    "nowEmpty": "Nothing set",
-    "feed": "RSS feed",
+    "builtWith": "built with srl",
+    "feed": "rss",
     "signIn": "Sign in",
     "signOut": "Sign out",
     "edit": "Edit",
-    "editOff": "Done",
     "save": "Save",
     "cancel": "Cancel",
     "delete": "Delete",
@@ -30,7 +22,15 @@
     "retry": "Retry",
     "close": "Close",
     "updated": "A new version of this site is available.",
-    "reload": "Reload"
+    "reload": "Reload",
+    "skip": "Skip to the page",
+    "sections": "Sections",
+    "elsewhere": "Elsewhere",
+    "light": "light",
+    "dark": "dark",
+    "toLight": "Switch to the light theme",
+    "toDark": "Switch to the dark theme",
+    "editing": "editing"
   },
   "nav": {
     "projects": "Projects",
@@ -65,10 +65,6 @@
     "starCta": "{count} stars. Star it on GitHub",
     "downloadsCount": "{count} downloads",
     "downloadsFrom": "{count} downloads from {source}",
-    "forksCount": "{count} forks",
-    "lastRelease": "last release {when}",
-    "lastReleaseTagged": "{tag}, released {when}",
-    "since": "since {year}",
     "visit": "Open",
     "refreshStats": "Refresh GitHub stats",
     "statsFrom": "GitHub stats as of {when}",
@@ -78,7 +74,12 @@
     "statusArchived": "Archived",
     "roleAuthor": "Author",
     "roleMaintainer": "Maintainer",
-    "roleContributor": "Contributor"
+    "roleContributor": "Contributor",
+    "repositories": {
+      "one": "{count} repository",
+      "other": "{count} repositories"
+    },
+    "totalForks": "forks"
   },
   "art": {
     "title": "Art",
@@ -93,7 +94,9 @@
     "fieldLabel": "Label",
     "fieldFormats": "Formats",
     "fieldCatalog": "Cat. no.",
-    "listen": "Listen"
+    "listen": "Listen",
+    "cover": "{title}, cover",
+    "player": "{title}, on Bandcamp"
   },
   "cv": {
     "title": "CV",
@@ -236,7 +239,7 @@
     "bodyHint": "Markdown. Add #small, #medium or #wide to an image address to change how tall its box is.",
     "avatar": "Profile picture",
     "cropTitle": "Crop the picture",
-    "cropHint": "Drag to move, use the slider to zoom. The square is what gets saved.",
+    "cropHint": "Drag or use the arrow keys to move, and the slider to zoom. The square is what gets saved.",
     "zoom": "Zoom",
     "apply": "Use this",
     "chooseImage": "Choose an image",
@@ -247,7 +250,8 @@
     "now": "Now",
     "available": "Availability",
     "location": "Location",
-    "email": "Email"
+    "email": "Email",
+    "cropMove": "The picture. Arrow keys move it."
   },
   "ui": {
     "field": {
@@ -261,5 +265,31 @@
       "future": "Cannot be in the future.",
       "past": "Cannot be in the past."
     }
+  },
+  "profile": {
+    "about": "about",
+    "work": "work",
+    "place": "place",
+    "now": "now",
+    "status": "status",
+    "mail": "mail",
+    "nowEmpty": "Nothing set",
+    "edit": "Edit profile"
+  },
+  "keys": {
+    "title": "Keys",
+    "open": "List of keys",
+    "close": "Close",
+    "letters": "Single-letter keys are on",
+    "tabs": "Projects, Art, CV, Blog",
+    "sideways": "the tab before, the tab after",
+    "items": "the next item, the one before",
+    "arrows": "the same, inside a list of links",
+    "enter": "open what is selected",
+    "back": "let go, or back to the list",
+    "theme": "light or dark",
+    "edit": "start or stop editing",
+    "help": "this list",
+    "save": "save the open editor"
   }
 }

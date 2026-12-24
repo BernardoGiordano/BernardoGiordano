@@ -14,18 +14,9 @@
 @theme static inline {
   --color-canvas: var(--ui-color-canvas);
   --color-surface: var(--ui-color-surface);
-  --color-surface-raised: var(--ui-color-surface-raised);
   --color-ink: var(--ui-color-text);
   --color-muted: var(--ui-color-text-muted);
   --color-ui-border: var(--ui-color-border);
-  --color-brand: var(--ui-color-primary);
-  --color-brand-hover: var(--ui-color-primary-hover);
-  --color-brand-contrast: var(--ui-color-primary-contrast);
   --color-accent: var(--ui-color-accent);
-  --color-accent-strong: var(--ui-color-accent-strong);
-  --color-accent-quiet: var(--site-accent-quiet);
-  --color-rule: var(--site-rule);
-  --color-overlay: var(--ui-color-overlay);
-  --font-display: var(--site-font-display);
-  --font-mono: var(--site-font-mono);
+  --font-mono: var(--site-font);
 }

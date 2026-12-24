@@ -1,3 +1,25 @@
+/** An avatar as the home page draws it, one pixel a cell. See api/app/pixels.py. */
+export interface PortraitPixels {
+  /** The address of its brightness map: `{ w, h, dark, light }`, one character a cell. */
+  map: string;
+  /** The same picture as an image, per theme. */
+  dark: string;
+  light: string;
+  columns: number;
+  rows: number;
+}
+
+/** A cover that breaks into pixels along one side, and its size in cells. */
+export interface CoverPixels {
+  url: string;
+  columns: number;
+  rows: number;
+  /** The cells beside the picture that its pixels spill into. */
+  spill: number;
+  /** The colour a logo is padded with to fill its box, or '' for a picture that is cropped. */
+  ground: string;
+}
+
 export interface Profile {
   name: string;
   headline: string;
@@ -11,6 +33,8 @@ export interface Profile {
   avatarSrcset: string;
   /** `avatarUrl` as a link preview can decode it, or '' without an avatar. */
   avatarShareUrl: string;
+  /** Null without an avatar, or for one this site did not store. */
+  avatarPixels: PortraitPixels | null;
   email: string;
 }
 
@@ -23,7 +47,7 @@ export interface SiteLink {
 }
 
 /**
- * The tab bar's two numbers, summed by the backend over every non-fork
+ * The two numbers over the project list, summed by the backend over every non-fork
  * repository the accounts in GITHUB_OWNERS own — not over the project list —
  * with a registry's count standing in for GitHub's wherever a project declares
  * a package.
@@ -93,6 +117,8 @@ export interface ArtWork {
   formats: readonly string[];
   coverUrl: string;
   coverSrcset: string;
+  /** Null without a cover, or for one this site did not store. */
+  coverPixels: CoverPixels | null;
   bandcampAlbumId: string;
   catalogNumber: string;
   links: readonly { label: string; url: string }[];
@@ -126,6 +152,8 @@ export interface PostSummary {
   tags: readonly string[];
   coverUrl: string;
   coverSrcset: string;
+  /** Null without a cover, or for one this site did not store. */
+  coverPixels: CoverPixels | null;
   readingMinutes: number;
   language: string;
   draft: boolean;

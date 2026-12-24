@@ -1,128 +1,94 @@
-<section>
-  <div *if="canEdit" class="mb-6 flex items-center gap-3">
-    <button *if="!isAddingSection" type="button" class="btn btn-quiet" (click)="addSection()">
-      + {{ t('editor.addSection') }}
-    </button>
-    <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>
-  </div>
+<h1 class="sr-only">{{ t('cv.title') }}</h1>
 
+<div *if="canEdit" class="edit-bar">
+  <button *if="!isAddingSection" type="button" class="btn" data-opener (click)="addSection()">+ {{ t('editor.addSection') }}</button>
+  <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>
+</div>
+
+<edit-outlet
+  *if="isAddingSection"
+  class="edit-open"
+  [.view]="{ editor: 'CvSectionEditor' }"
+  (saved)="close()"
+  (cancelled)="close()"
+></edit-outlet>
+
+<section *for="section of sections; key: section.id" class="section">
   <edit-outlet
-    *if="isAddingSection"
-    class="edit-open mb-8"
-    [.view]="{ editor: 'CvSectionEditor' }"
+    *if="isEditingSection(section)"
+    class="edit-open"
+    [.view]="{ editor: 'CvSectionEditor', record: section }"
     (saved)="close()"
     (cancelled)="close()"
   ></edit-outlet>
 
-  <!-- Years in the margin and nothing in a box: the period is a column of its
-       own, right-aligned against the entry it belongs to, so the dates line up
-       down the page and the titles start at one edge. -->
-  <div class="rule-list flex flex-col">
-    <div *for="section of sections; key: section.id" class="pt-8 pb-8 first:pt-0 last:pb-0">
+  <h2 *else class="heading print" [style.--i]="turn(section, 0)">{{ section.title }}</h2>
+
+  <edit-outlet
+    *if="canEdit && !isEditingSection(section)"
+    class="edit-tools mb-4"
+    [.view]="{ editor: 'RowTools', name: section.title, canUp: canMoveUp(section), canDown: canMoveDown(section), busy: isBusy(section) }"
+    (edit)="editSection(section)"
+    (move-up)="moveSection(section, -1)"
+    (move-down)="moveSection(section, 1)"
+    (remove)="removeSection(section)"
+  ></edit-outlet>
+
+  <ul>
+    <li *for="item of section.items; key: item.id">
       <edit-outlet
-        *if="isEditingSection(section)"
+        *if="isEditingItem(item)"
         class="edit-open"
-        [.view]="{ editor: 'CvSectionEditor', record: section }"
+        [.view]="{ editor: 'CvItemEditor', record: item, section: section.id }"
         (saved)="close()"
         (cancelled)="close()"
       ></edit-outlet>
 
-      <!-- A section heading is editable too, so in edit mode it gets the same
-           dashed box as the entries under it. It used to carry the tools with no
-           outline round them, which read as a heading that had grown buttons
-           rather than as a thing that could be edited. -->
-      <div *else class="flex items-center justify-between gap-3 {{ canEdit ? 'edit-target' : '' }}">
-        <h2 class="section-label">{{ section.title }}</h2>
+      <article
+        *else
+        class="item entry print {{ canEdit ? 'edit-target' : '' }}"
+        [data-item]="item.title || item.period"
+        [style.--i]="turn(section, $index)"
+      >
+        <p class="entry-when">{{ item.period }}</p>
+
+        <div>
+          <h3 class="item-title"><span class="item-name">{{ item.title }}</span></h3>
+          <p *if="item.subtitle" class="muted">{{ item.subtitle }}</p>
+        </div>
+
+        <div class="entry-text">
+          <p *if="lines(item).length === 1">{{ item.detail }}</p>
+          <ul *else class="dashes">
+            <li *for="line of lines(item); key: line">{{ line }}</li>
+          </ul>
+        </div>
 
         <edit-outlet
           *if="canEdit"
           class="edit-tools"
-          [.view]="{ editor: 'RowTools', canUp: canMoveUp(section), canDown: canMoveDown(section), busy: isBusy(section) }"
-          (edit)="editSection(section)"
-          (move-up)="moveSection(section, -1)"
-          (move-down)="moveSection(section, 1)"
-          (remove)="removeSection(section)"
+          [.view]="{ editor: 'RowTools', name: item.title || item.period, canUp: canItemUp(section, item), canDown: canItemDown(section, item), busy: isItemBusy(item) }"
+          (edit)="editItem(section, item)"
+          (move-up)="moveItem(section, item, -1)"
+          (move-down)="moveItem(section, item, 1)"
+          (remove)="removeItem(section, item)"
         ></edit-outlet>
-      </div>
+      </article>
+    </li>
+  </ul>
 
-      <!-- The gap closes by most of the box's inset in edit mode, so two entries
-           stay about as far apart as they read — and the 8px left over keeps two
-           dashed outlines from touching. -->
-      <ul class="mt-6 flex flex-col {{ canEdit ? 'gap-2' : 'gap-7' }}">
-        <li *for="item of section.items; key: item.id">
-          <edit-outlet
-            *if="isEditingItem(item)"
-            class="edit-open"
-            [.view]="{ editor: 'CvItemEditor', record: item, section: section.id }"
-            (saved)="close()"
-            (cancelled)="close()"
-          ></edit-outlet>
+  <edit-outlet
+    *if="isAddingItem(section)"
+    class="edit-open"
+    [.view]="{ editor: 'CvItemEditor', section: section.id }"
+    (saved)="close()"
+    (cancelled)="close()"
+  ></edit-outlet>
 
-          <div *else class="flex flex-col gap-2 sm:flex-row sm:gap-7 {{ canEdit ? 'edit-target' : '' }}">
-            <!-- The margin column carries the period, and for an entry that has
-                 none — a competence rather than a job — it carries the title
-                 instead. That is what keeps the left edge of the page a single
-                 column of labels and the right edge a single column of prose.
-                 Both are optional, so the column can come out empty: it keeps
-                 its width anyway, or the prose beside it would not line up with
-                 the entries above and below. -->
-            <p class="shrink-0 pt-1 text-[12.5px] leading-snug tabular-nums text-ink/52 sm:w-[96px] sm:text-end">
-              {{ item.period || item.title }}
-            </p>
-
-            <div class="min-w-0 flex-1">
-              <div class="flex items-start justify-between gap-3">
-                <p *if="item.period && item.title" class="display text-[20px] text-ink">{{ item.title }}</p>
-
-                <!-- `ms-auto`, not `justify-between` alone: an entry without
-                     both a period and a title draws no title in this column, and
-                     a lone child of a `justify-between` row sits at its start —
-                     which put the tools in the middle of the page on every
-                     skills entry. -->
-                <edit-outlet
-                  *if="canEdit"
-                  class="edit-tools ms-auto"
-                  [.view]="{ editor: 'RowTools', canUp: canItemUp(section, item), canDown: canItemDown(section, item), busy: isItemBusy(item) }"
-                  (edit)="editItem(section, item)"
-                  (move-up)="moveItem(section, item, -1)"
-                  (move-down)="moveItem(section, item, 1)"
-                  (remove)="removeItem(section, item)"
-                ></edit-outlet>
-              </div>
-
-              <p *if="item.subtitle" class="mt-1 text-[13px] text-ink/50">{{ item.subtitle }}</p>
-              <p
-                *if="item.detail"
-                class="mt-2.5 text-[13.5px] leading-relaxed whitespace-pre-line text-ink/72"
-              >{{ item.detail }}</p>
-            </div>
-          </div>
-        </li>
-      </ul>
-
-      <edit-outlet
-        *if="isAddingItem(section)"
-        class="edit-open mt-5"
-        [.view]="{ editor: 'CvItemEditor', section: section.id }"
-        (saved)="close()"
-        (cancelled)="close()"
-      ></edit-outlet>
-
-      <button
-        *if="canEdit && !isAddingItem(section)"
-        type="button"
-        class="btn btn-quiet mt-4"
-        (click)="addItem(section)"
-      >
-        + {{ t('cv.addItem') }}
-      </button>
-    </div>
-  </div>
-
-  <p *if="!sections.length" class="py-6 text-[13px] text-muted">{{ t('cv.empty') }}</p>
-
-  <div *if="sections.length" class="mt-10">
-    <hr class="grad-rule" />
-    <p class="mt-5 text-[12.5px] text-ink/50">{{ t('cv.fullCopy') }}</p>
-  </div>
+  <button *if="canEdit && !isAddingItem(section)" type="button" class="btn mt-3" data-opener (click)="addItem(section)">
+    + {{ t('cv.addItem') }}
+  </button>
 </section>
+
+<p *if="!sections.length" class="muted">{{ t('cv.empty') }}</p>
+<p *if="sections.length" class="tail">{{ t('cv.fullCopy') }}</p>

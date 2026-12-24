@@ -7,6 +7,7 @@ import {
   watchRelease,
 } from '@srljs/core';
 
+import { keepPrinting } from './entrance.js';
 import { createRoutes } from './routes.js';
 
 export class AppRoot extends SignalElement {
@@ -29,7 +30,10 @@ export class AppRoot extends SignalElement {
   #stopWatching;
 
   onMount() {
-    void attachRouter(this, createRoutes()).catch((cause) => {
+    keepPrinting();
+
+    // The outlet is not a `<main>`, because each page places its own beside the bar.
+    void attachRouter(this, createRoutes(), { outlet: '[data-outlet]' }).catch((cause) => {
       this.startFailed.value = true;
       console.error(cause);
     });

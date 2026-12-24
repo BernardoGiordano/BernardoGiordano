@@ -12,11 +12,22 @@ const FRAME = 264;
  * stops at the source's own width -- so this number is the ceiling on how many
  * variants an avatar can have. At 512 it was one, which is why every avatar was
  * a single desktop-sized file. 960 is a step on the backend's ladder
- * (`IMAGE_WIDTHS`) and covers the 252px rail at 2x with room over.
+ * (`IMAGE_WIDTHS`), and enough for the portrait and a link preview.
  */
 const OUTPUT = 960;
 
 const MAX_ZOOM = 4;
+
+/** How far an arrow key moves the picture, in CSS pixels. */
+const NUDGE = 8;
+
+/** @type {Readonly<Record<string, { x: number, y: number }>>} */
+const ARROWS = {
+  ArrowLeft: { x: -NUDGE, y: 0 },
+  ArrowRight: { x: NUDGE, y: 0 },
+  ArrowUp: { x: 0, y: -NUDGE },
+  ArrowDown: { x: 0, y: NUDGE },
+};
 
 /**
  * Pick a picture, move and scale it inside a square, upload the square.
@@ -167,6 +178,16 @@ export class AvatarCropper extends SignalElement {
 
   release() {
     this.#grabbedAt = null;
+  }
+
+  /** The arrows drag the picture for a keyboard. @param {KeyboardEvent} event */
+  nudge(event) {
+    const by = ARROWS[event.key];
+    if (by === undefined) return;
+    event.preventDefault();
+    this.#offset = { x: this.#offset.x + by.x, y: this.#offset.y + by.y };
+    this.#clamp();
+    this.#draw();
   }
 
   dismiss() {

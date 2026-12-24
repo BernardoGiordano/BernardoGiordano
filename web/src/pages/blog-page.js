@@ -9,12 +9,14 @@ import {
 
 import { BLOG } from '../services/blog-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
+import { PixelCover } from '../components/pixel-cover.js';
+import { printPage } from '../entrance.js';
 import { tagPath } from '../routes.js';
 
 /** @import { PostList, PostSummary } from '../services/types.js' */
 
-/** Thirty tags is five rows of chips, which is why they are at the foot of the
- * page and why only twelve of them show until asked. */
+/** Thirty tags is five rows, which is why they are at the foot of the page and why
+ * only twelve of them show until asked. */
 const VISIBLE_TAGS = 12;
 
 /** @type {PostList} */
@@ -55,6 +57,10 @@ export class BlogPage extends SignalElement {
     this.moreFailed.value = false;
   }
 
+  onMount() {
+    printPage(this.lifetime);
+  }
+
   /** The tag the list is filtered by, or '' for the whole list. */
   get tag() {
     return routeParams.value.tag ?? '';
@@ -74,7 +80,7 @@ export class BlogPage extends SignalElement {
   }
 
   /**
-   * Zero once they are all shown, which is what keeps the `+18` chip from
+   * Zero once they are all shown, which is what keeps the `+18` from
    * standing next to the eighteen tags it was offering to reveal.
    */
   get hiddenTagCount() {
@@ -99,29 +105,20 @@ export class BlogPage extends SignalElement {
   }
 
   /**
-   * What an entry says about itself under its summary: how long it takes to
-   * read, and how many people have opened it. Joined here rather than as two
-   * spans in the template because the middot between them belongs to neither —
-   * a post nobody has opened yet would otherwise render a separator with
-   * nothing after it, exactly as the tab bar's totals used to.
+   * How long an entry takes to read, and how many people have opened it.
    *
    * @param {PostSummary} post
    */
-  meta(post) {
-    const parts = [];
-    if (post.readingMinutes) parts.push(t('blog.readingTime', { count: post.readingMinutes }));
-    if (post.views) parts.push(t('blog.views', { count: post.views }));
-    return parts.join(' · ');
+  facts(post) {
+    const facts = [];
+    if (post.readingMinutes) facts.push(t('blog.readingTime', { count: post.readingMinutes }));
+    if (post.views) facts.push(t('blog.views', { count: post.views }));
+    return facts;
   }
 
   /** @param {string} name */
   tagHref(name) {
     return tagPath(name);
-  }
-
-  /** @param {string} name */
-  tagClasses(name) {
-    return this.tag === name ? 'chip chip-on' : 'chip';
   }
 
   /** Read the next page under the list on screen. */
@@ -156,4 +153,4 @@ export class BlogPage extends SignalElement {
   }
 }
 
-await defineComponent({ tag: 'blog-page', element: BlogPage, module: import.meta.url });
+await defineComponent({ tag: 'blog-page', element: BlogPage, module: import.meta.url, uses: [PixelCover] });

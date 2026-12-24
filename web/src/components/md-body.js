@@ -104,7 +104,10 @@ export class MdBody extends HTMLElement {
     super();
     // One delegated listener rather than one per image: every render replaces
     // the children, and a listener per image is a listener per render to attach.
-    this.addEventListener('click', (event) => this.#onClick(event));
+    this.addEventListener('click', (event) => this.#openImage(event));
+    this.addEventListener('keydown', (event) => {
+      if ((event.key === 'Enter' || event.key === ' ') && this.#openImage(event)) event.preventDefault();
+    });
   }
 
   get markdown() {
@@ -156,26 +159,28 @@ export class MdBody extends HTMLElement {
     template.innerHTML = /** @type {string} */ (sanitize(markup));
     const content = template.content;
     this.#decorateLinks(content);
+    this.#decorateTables(content);
     this.#decorateImages(content);
     this.#decorateFootnotes(content);
     this.replaceChildren(content);
   }
 
   /**
-   * A photograph in a post is a thumbnail of what was uploaded — 420px of a
-   * 64ch column — so clicking one opens it at the size of the window. The
-   * pointer says so first: `.md-img` is `zoom-in`.
+   * A photograph in a post is a thumbnail of what was uploaded, so pressing one opens
+   * it at the size of the window. The pointer says so first: `.md-img` is `zoom-in`.
    *
    * @param {Event} event
+   * @returns {boolean} whether the event was on an image
    */
-  #onClick(event) {
+  #openImage(event) {
     const image = event.target;
-    if (!(image instanceof HTMLImageElement) || !image.classList.contains('md-img')) return;
+    if (!(image instanceof HTMLImageElement) || !image.classList.contains('md-img')) return false;
     openImageViewer({
       source: image.currentSrc === '' ? image.src : image.currentSrc,
       alt: image.alt,
       caption: image.closest('figure')?.querySelector('figcaption')?.textContent ?? '',
     });
+    return true;
   }
 
   /**
@@ -188,6 +193,20 @@ export class MdBody extends HTMLElement {
     for (const link of root.querySelectorAll('a[href^="http"]')) {
       link.setAttribute('target', '_blank');
       link.setAttribute('rel', 'noopener noreferrer');
+    }
+  }
+
+  /**
+   * A table wider than the page scrolls in a box of its own.
+   *
+   * @param {DocumentFragment} root
+   */
+  #decorateTables(root) {
+    for (const table of root.querySelectorAll('table')) {
+      const box = document.createElement('div');
+      box.className = 'md-table';
+      table.replaceWith(box);
+      box.append(table);
     }
   }
 
@@ -262,6 +281,9 @@ export class MdBody extends HTMLElement {
         if (size !== undefined) image.classList.add(size);
       }
       image.classList.add('md-img');
+      image.tabIndex = 0;
+      image.setAttribute('role', 'button');
+      if (image.alt === '') image.alt = t('blog.imageViewer');
       image.setAttribute('loading', 'lazy');
       image.setAttribute('decoding', 'async');
     }

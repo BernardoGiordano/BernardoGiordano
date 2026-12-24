@@ -51,7 +51,7 @@ export function tagPath(name) {
 
 /**
  * Four tabs are four routes, so every one of them is a URL somebody can send.
- * The shell is a layout route: the left rail and the tab bar outlive every
+ * The shell is a layout route: the bar and the footer outlive every
  * navigation inside it, and only /login renders without them.
  *
  * The shell's head is the site's, and each tab and post writes its own over it.

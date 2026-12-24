@@ -8,13 +8,9 @@
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="alternate" type="application/rss+xml" title="Bernardo Giordano" href="/feed.xml" />
 
-    <!-- Inter is the design's identity: one family for headings and body, with
-         hierarchy carried by size and space rather than by a second face. It is
-         served from this origin: site.css declares the @font-face over the two
-         woff2 files in web/fonts/, so there is no cross-origin stylesheet to
-         fetch before the font itself can be discovered. site.css also declares
-         a fallback face with Inter's metrics, so a blocked or slow font request
-         costs the look and not the layout. -->
+    <!-- Victor Mono is the one webfont, served from this origin: site.css declares it
+         over the files in web/fonts/, beside a fallback face with its metrics, so a
+         slow font request costs the look and not the layout. -->
 
     <link rel="stylesheet" href="/components/style.css" />
     <link rel="stylesheet" href="/components/theme-default.css" />
@@ -64,7 +60,7 @@
     <script type="module" src="/src/main.js"></script>
   </head>
 
-  <body class="h-full text-ink antialiased">
+  <body class="h-full">
     <app-root></app-root>
     <noscript class="block p-8">This site requires JavaScript.</noscript>
   </body>

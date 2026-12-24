@@ -2,40 +2,26 @@ import {
   SignalElement,
   defineComponent,
   effect,
-  signal,
   schedule,
+  signal,
   inject,
   RouteOutlet,
   currentPath,
   navigate,
   navigationError,
-  setTheme,
-  theme,
   AUTH_SESSION,
   t,
 } from '@srljs/core';
+import { UiDialog } from '@components/overlays/ui-dialog.js';
 
-import { compactNumber, socialHandle } from '../format.js';
+import { SiteLinks } from '../components/site-links.js';
+import { keepPrinting } from '../entrance.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
+import { KEYBOARD, switchTheme } from '../services/keyboard.js';
 import { VISITS } from '../services/visits-service.js';
-import { EditOutlet } from '../components/edit-outlet.js';
-import { ProfileCard } from '../components/profile-card.js';
+import { TABS, tabAt } from '../tabs.js';
 
-/** @import { ThemePreference } from '@core/appearance/types.js' */
 /** @import { SiteSignals } from '../services/content-service.js' */
-
-/** @type {ReadonlyArray<ThemePreference>} */
-const THEME_ORDER = ['system', 'light', 'dark'];
-
-/** @type {Readonly<Record<string, string>>} */
-const THEME_ICONS = { light: 'sun', dark: 'moon', system: 'monitor' };
-
-const TABS = [
-  { key: 'projects', path: '/projects' },
-  { key: 'art', path: '/art' },
-  { key: 'cv', path: '/cv' },
-  { key: 'blog', path: '/blog' },
-];
 
 /**
  * How long the section counter waits before it is sent.
@@ -51,15 +37,13 @@ const TABS = [
 const COUNT_DELAY_MS = 1000;
 
 /**
- * The frame: a rail that does not move and a column that does. It is a layout
- * route, so both survive every tab change and only /login renders without them.
+ * The frame: a pinned bar, the page and a footer. It is a layout route, so the bar
+ * and its sliding block survive every tab change, and only /login renders without it.
  */
 export class ShellLayout extends SignalElement {
-  copied = signal(false);
-
   /**
-   * The rail's data, as the route resolves it before the shell mounts. The
-   * signals are the content service's own, so an edit in the rail shows here.
+   * The site's data, as the route resolves it before the shell mounts. The
+   * signals are the content service's own, so an edit on the page shows here.
    *
    * @type {SiteSignals}
    */
@@ -69,16 +53,15 @@ export class ShellLayout extends SignalElement {
     totals: signal(null),
   };
 
-  /**
-   * Cancels the "copied" flash. Through the library's clock, which is the seam a
-   * suite drives instead of sleeping, and held rather than discarded so a second
-   * copy does not have the first one's timer end its confirmation early.
-   *
-   * @type {(() => void) | undefined}
-   */
-  #unflash;
-
   onMount() {
+    keepPrinting();
+
+    const keyboard = inject(KEYBOARD);
+    const listen = { signal: this.lifetime };
+    document.addEventListener('keydown', (event) => keyboard.press(event), listen);
+    document.addEventListener('focusin', (event) => keyboard.focus(event), listen);
+    document.addEventListener('focusout', () => (keyboard.selected.value = ''), listen);
+
     // The shell outlives every tab change, so the section counter belongs here
     // and not on four pages. An effect because `activeTab` reads the router's
     // path signal: the layout is not remounted when the tab changes, and a hook
@@ -92,22 +75,105 @@ export class ShellLayout extends SignalElement {
     // inside COUNT_DELAY_MS is not counted and the one settled on is.
     const stop = effect(() => {
       const tab = this.activeTab;
+      // A page that goes takes the focus with it, and no event says so.
+      keyboard.selected.value = '';
       return schedule(() => inject(VISITS).record('tab', tab), COUNT_DELAY_MS);
     });
     this.lifetime.addEventListener('abort', stop);
   }
 
+  /* ── The bar ────────────────────────────────────────────────────────────── */
+
   get tabs() {
     return TABS;
+  }
+
+  /** The tab whose section the current URL is inside, blog posts included. */
+  get activeTab() {
+    return TABS[tabAt(currentPath.value)]?.key ?? '';
+  }
+
+  /**
+   * Where the block under the active tab is, in cells. A tab is its word and a cell
+   * on each side, and the tabs are a cell apart. Null on a page outside every tab.
+   */
+  get block() {
+    const at = tabAt(currentPath.value);
+    if (at === -1) return null;
+    const widths = TABS.map((tab) => t(`nav.${tab.key}`).length + 2);
+    const left = widths.slice(0, at).reduce((sum, width) => sum + width + 1, 0);
+    return { left, width: widths[at] ?? 0 };
+  }
+
+  /** The address as a shell would print it, and what the keyboard has selected in it. */
+  get path() {
+    return `~${decodeURIComponent(currentPath.value)}${inject(KEYBOARD).selected.value}`;
   }
 
   get profile() {
     return this.site.profile;
   }
 
-  get links() {
-    return this.site.links;
+  switchTheme() {
+    switchTheme();
   }
+
+  /**
+   * `#page` would change the URL, and the router would read it as a navigation.
+   *
+   * @param {Event} event
+   */
+  skip(event) {
+    event.preventDefault();
+    this.querySelector('main')?.focus();
+  }
+
+  /** @param {string} word */
+  lower(word) {
+    return word.toLowerCase();
+  }
+
+  /* ── The list of keys ───────────────────────────────────────────────────── */
+
+  get keysOpen() {
+    return inject(KEYBOARD).helpOpen;
+  }
+
+  get lettersOn() {
+    return inject(KEYBOARD).letters;
+  }
+
+  get keys() {
+    const rows = [
+      { caps: ['1', '2', '3', '4'], does: t('keys.tabs') },
+      { caps: ['h', 'l'], does: t('keys.sideways') },
+      { caps: ['j', 'k'], does: t('keys.items') },
+      { caps: ['\u2193', '\u2191'], does: t('keys.arrows') },
+      { caps: ['enter', 'o'], does: t('keys.enter') },
+      { caps: ['esc', 'u'], does: t('keys.back') },
+      { caps: ['t'], does: t('keys.theme') },
+      { caps: ['?'], does: t('keys.help') },
+    ];
+    if (this.canEdit.value) {
+      rows.splice(-1, 0, { caps: ['e'], does: t('keys.edit') }, { caps: ['ctrl', 'enter'], does: t('keys.save') });
+    }
+    return rows;
+  }
+
+  openKeys() {
+    this.keysOpen.value = true;
+  }
+
+  closeKeys() {
+    this.keysOpen.value = false;
+  }
+
+  /** @param {boolean} on */
+  setLetters(on) {
+    inject(KEYBOARD).setLetters(on);
+  }
+
+  /* ── Editing ────────────────────────────────────────────────────────────── */
 
   /**
    * True while the latest navigation failed. The router left the previous screen
@@ -119,70 +185,6 @@ export class ShellLayout extends SignalElement {
 
   get canEdit() {
     return inject(EDIT_MODE).canEdit;
-  }
-
-  /**
-   * The site's two numbers: every star and every counted download across both
-   * accounts the backend sweeps, forks excluded.
-   *
-   * Read rather than computed. They were the project list added up, which was
-   * the wrong sum twice over: the list is a curation of the handful of things
-   * worth a paragraph, and the rest of the account — thirty-odd repositories
-   * carrying a fifth of the stars between them — counted for nothing. The
-   * backend sums `owned_repos`, and `downloadsOverride` no longer enters into
-   * it: an override is one project card's correction, not a fact about an
-   * account, and adding it to a total of what GitHub reported would be counting
-   * one repository twice.
-   *
-   * A declared package does enter into it, by substitution and not addition: its
-   * registry's count replaces the GitHub figure for that repository, the same
-   * rule the card applies, so the line under the tabs and the chips above it
-   * agree about what a download is.
-   */
-  get totalStars() {
-    return this.site.totals.value?.stars ?? 0;
-  }
-
-  get totalDownloads() {
-    return this.site.totals.value?.downloads ?? 0;
-  }
-
-  /**
-   * The totals are the project list's own figure, so they belong to that tab
-   * and to no other: on /art or /cv the line is a number about something the
-   * page does not show.
-   */
-  get hasTotals() {
-    return this.activeTab === 'projects' && (this.totalStars > 0 || this.totalDownloads > 0);
-  }
-
-  /**
-   * The same two numbers as one line for the end of the tab bar. Joined here
-   * rather than as two spans in the template because the middot between them
-   * belongs to neither: a project list with no downloads would otherwise render
-   * a separator with nothing after it.
-   */
-  get totalsLine() {
-    const parts = [];
-    if (this.totalStars > 0) {
-      parts.push(`${compactNumber(this.totalStars)} ${t('projects.totalStars')}`);
-    }
-    if (this.totalDownloads > 0) {
-      parts.push(`${compactNumber(this.totalDownloads)} ${t('projects.totalDownloads')}`);
-    }
-    return parts.join(' \u00b7 ');
-  }
-
-  /**
-   * The handle for a rail link, falling back to its label. The icon beside it
-   * already says which network it is, so `in/bernardogiordano` is the row's only
-   * new information and `LinkedIn` was none of it. The label stays as the row's
-   * `title`, and is what shows for an address that names no handle.
-   *
-   * @param {import('../services/types.js').SiteLink} link
-   */
-  handle(link) {
-    return socialHandle(link.url) || link.label;
   }
 
   get isEditing() {
@@ -198,52 +200,8 @@ export class ShellLayout extends SignalElement {
     return inject(EDIT_MODE).failed;
   }
 
-  get themeName() {
-    return theme.value;
-  }
-
-  /** The tab whose section the current URL is inside, blog posts included. */
-  get activeTab() {
-    const path = currentPath.value;
-    return this.tabs.find((tab) => path === tab.path || path.startsWith(`${tab.path}/`))?.key ?? '';
-  }
-
-  /** The mark under the active tab is a gradient element, so this is only the
-   * label's colour.
-   *
-   * @param {string} key
-   */
-  tabClasses(key) {
-    return this.activeTab === key ? 'text-brand' : 'text-ink/55 hover:text-ink';
-  }
-
-  toggleTheme() {
-    const next = THEME_ORDER[(THEME_ORDER.indexOf(theme.value) + 1) % THEME_ORDER.length];
-    setTheme(next ?? 'system');
-  }
-
-  get themeIcon() {
-    return THEME_ICONS[this.themeName] ?? 'monitor';
-  }
-
   toggleEditing() {
     void inject(EDIT_MODE).toggle();
-  }
-
-  copyEmail() {
-    const email = this.profile.value?.email ?? '';
-    if (email === '') return;
-    void navigator.clipboard.writeText(email).then(() => {
-      this.copied.value = true;
-      this.#unflash?.();
-      this.#unflash = schedule(() => {
-        this.copied.value = false;
-      }, 1600);
-    });
-  }
-
-  onDestroy() {
-    this.#unflash?.();
   }
 
   signOut() {
@@ -254,15 +212,11 @@ export class ShellLayout extends SignalElement {
       .logout()
       .finally(() => navigate('/projects'));
   }
-
-  get isSignedIn() {
-    return inject(AUTH_SESSION).isAuthenticated;
-  }
 }
 
 await defineComponent({
   tag: 'shell-layout',
   element: ShellLayout,
   module: import.meta.url,
-  uses: [EditOutlet, ProfileCard, RouteOutlet],
+  uses: [RouteOutlet, SiteLinks, UiDialog],
 });

@@ -30,6 +30,6 @@
     <button type="submit" class="btn btn-primary" [?disabled]="busy">
       {{ busy ? t('editor.saving') : t('site.save') }}
     </button>
-    <button type="button" class="btn btn-quiet" (click)="cancel()" [?disabled]="busy">{{ t('site.cancel') }}</button>
+    <button type="button" class="btn" data-cancel (click)="cancel()" [?disabled]="busy">{{ t('site.cancel') }}</button>
   </div>
 </form>
