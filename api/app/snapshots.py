@@ -13,9 +13,10 @@ Documents come from two places.
   prerender` for every published route against this process, into a staging
   directory. srl keeps a render record of what each page read, and renders only
   the routes whose reads answer differently now. A head is written from what its
-  page read, so a document srl leaves alone keeps a head that is still right.
-  Without `RENDER_ROOT` there is no Chrome, so the documents stay as the last
-  deploy left them.
+  page read, so a document srl leaves alone keeps a head that is still right. A
+  route srl can't render keeps its document and its record entry, so the next
+  run tries it again. Without `RENDER_ROOT` there is no Chrome, so the documents
+  stay as the last deploy left them.
 
 A document exists only for a route that is published now. `withdraw` removes the
 others as soon as a post's write commits, because nginx would keep serving a post
@@ -232,16 +233,12 @@ class Worker:
         # A draft, a deleted post and an old slug are not in this list, so they
         # get no document.
         routes = [path for path, _ in seo.routes()]
-        if routes and config.RENDER_ROOT is not None and not self._render(routes) and len(routes) > 1:
-            # srl writes nothing when one route fails. Alone, the others still get theirs.
-            for route in routes:
-                if self._stopping.is_set():
-                    break
-                self._render([route])
+        if routes and config.RENDER_ROOT is not None:
+            self._render(routes)
         # This also removes a post withdrawn while Chrome rendered it.
         withdraw()
 
-    def _render(self, routes: list[str]) -> bool:
+    def _render(self, routes: list[str]) -> None:
         fallback = (config.RENDER_ROOT / "dist" / "web" / "public" / FALLBACK).read_bytes()
         with tempfile.TemporaryDirectory(prefix="santella-render-") as name:
             staging = Path(name)
@@ -256,12 +253,12 @@ class Worker:
                     shutil.copyfile(served, copy)
             outcome = self._run(routes, staging)
             if outcome is None:
-                return False
+                return
             # A deploy can land while Chrome renders, and a document names the
             # files of its own build.
             if (config.WEB_ROOT / FALLBACK).read_bytes() != fallback:
                 log.warning("a deploy landed while %s rendered, so they were dropped", " ".join(routes))
-                return True
+                return
             rendered = {entry["route"]: entry["reason"] for entry in outcome if entry["rendered"]}
             for route in rendered:
                 put(route, _file(staging, route).read_text("utf-8"))
@@ -270,10 +267,11 @@ class Worker:
                 "snapshots refreshed: %s",
                 ", ".join(f"{route} ({reason})" for route, reason in rendered.items()),
             )
-        return True
 
     def _run(self, routes: list[str], out: Path) -> list[dict] | None:
-        """srl's account of each route, or None when the run failed."""
+        """srl's account of each route, or None when the run failed before it
+        rendered. srl exits non-zero when a route failed, and still prints the
+        account."""
         with self._changed:
             if self._stopping.is_set():
                 return None
@@ -298,11 +296,17 @@ class Worker:
         finally:
             with self._changed:
                 self._running = None
-        if run.returncode != 0:
-            if not self._stopping.is_set():
-                log.error("srl prerender %s failed: %s", " ".join(routes), (errors or output).strip())
+        if self._stopping.is_set():
             return None
-        return json.loads(output.strip().splitlines()[-1])
+        try:
+            outcome = json.loads(output.strip().splitlines()[-1])
+        except (IndexError, ValueError):
+            log.error("srl prerender %s failed: %s", " ".join(routes), (errors or output).strip())
+            return None
+        for entry in outcome:
+            if entry["error"] is not None:
+                log.error("srl could not render %s: %s", entry["route"], entry["error"])
+        return outcome
 
 
 _worker: Worker | None = None

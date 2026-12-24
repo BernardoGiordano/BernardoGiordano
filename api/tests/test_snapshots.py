@@ -37,22 +37,28 @@ with open("runs.jsonl", "a") as runs:
 print("a warning", file=sys.stderr)
 if "/slow" in routes:
     time.sleep(60)
-if "/art" in routes and os.path.exists("art-fails"):
+if os.path.exists("chrome-fails"):
+    print("No Chrome installation found.", file=sys.stderr)
     sys.exit(1)
 if os.path.exists("deploy-lands"):
     with open(os.path.join("served", "index.html"), "w") as fallback:
         fallback.write("the next build")
 unchanged = open("unchanged").read().split() if os.path.exists("unchanged") else []
+failing = ["/art"] if os.path.exists("art-fails") else []
 outcome = []
 for route in routes:
     if route in unchanged and route in present:
-        outcome.append({{"route": route, "file": document(route), "rendered": False, "reason": None}})
+        outcome.append({{"route": route, "file": document(route), "rendered": False, "reason": None, "error": None}})
+        continue
+    if route in failing:
+        outcome.append({{"route": route, "file": document(route), "rendered": False, "reason": "a read changed", "error": "its navigation failed."}})
         continue
     os.makedirs(os.path.dirname(document(route)), exist_ok=True)
     with open(document(route), "w") as file:
         file.write("<html><head><title>x</title></head><body>rendered " + route + "</body></html>")
-    outcome.append({{"route": route, "file": document(route), "rendered": True, "reason": "a read changed"}})
+    outcome.append({{"route": route, "file": document(route), "rendered": True, "reason": "a read changed", "error": None}})
 print(json.dumps(outcome))
+sys.exit(1 if any(route in failing for route in routes) else 0)
 """
 
 
@@ -200,14 +206,30 @@ def test_chrome_never_sees_the_database_password(render_root, monkeypatch):
     assert "PATH" in run["env"]
 
 
-def test_one_failing_route_does_not_hold_the_others_back(render_root):
+def test_a_failing_route_keeps_its_document_and_the_others_are_put(render_root, caplog):
+    art = render_root / "served" / "art" / "index.html"
+    art.parent.mkdir()
+    kept = FALLBACK.replace("<app-root></app-root>", "kept")
+    art.write_text(kept, "utf-8")
     (render_root / "art-fails").touch()
     snapshots.changed()
 
-    runs = _runs(render_root, 1 + len(PUBLISHED))
-
-    assert [run["routes"] for run in runs] == [PUBLISHED, *([route] for route in PUBLISHED)]
     _settled(render_root / "served" / "cv" / "index.html", "rendered /cv")
+
+    assert len(_runs(render_root, 1)) == 1, "one run, and one Chrome"
+    assert art.read_text("utf-8") == kept
+    assert "srl could not render /art: its navigation failed." in caplog.text
+
+
+def test_a_run_that_fails_before_rendering_puts_nothing(render_root, caplog):
+    (render_root / "chrome-fails").touch()
+    snapshots.changed()
+
+    _runs(render_root, 1)
+    time.sleep(0.5)
+
+    assert not (render_root / "served" / "cv").exists()
+    assert "No Chrome installation found." in caplog.text
 
 
 def test_stopping_ends_a_run_in_progress(render_root, monkeypatch):
