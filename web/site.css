@@ -45,13 +45,14 @@
   --site-band: light-dark(rgb(93 82 148 / 8%), rgb(145 132 217 / 9%));
   --site-wash: light-dark(rgb(93 82 148 / 8%), rgb(145 132 217 / 9%));
 
-  /* The portrait's five steps, faintest first. api/app/pixels.py draws the stills with
-     the same values. */
-  --site-pixel-1: light-dark(#c3bdf0, #3a3464);
-  --site-pixel-2: light-dark(#9184d9, #5d5294);
-  --site-pixel-3: light-dark(#6a5ea8, #9184d9);
-  --site-pixel-4: light-dark(#4a4180, #d2cefd);
-  --site-pixel-5: light-dark(#292b31, #f5f4ff);
+  /* The portrait's ground and the five steps over it, faintest first. It is the same
+     picture in both themes. api/app/pixels.py draws the still with the same values. */
+  --site-pixel-0: #161826;
+  --site-pixel-1: #3a3464;
+  --site-pixel-2: #5d5294;
+  --site-pixel-3: #9184d9;
+  --site-pixel-4: #d2cefd;
+  --site-pixel-5: #f5f4ff;
 
   /* A photograph is shown on a dark veil in both themes. */
   --site-veil: rgb(9 10 16 / 88%);
@@ -124,19 +125,19 @@
   --site-font: 'Victor Mono', 'Victor Mono fallback', ui-monospace, Menlo, Consolas, monospace;
 
   /* The height of the pinned bar, which a scroll into view has to clear. */
-  --site-bar: 58px;
+  --site-bar: 56px;
 }
 
 body {
   background: radial-gradient(80rem 46rem at 92% -14%, var(--site-wash), transparent 62%) no-repeat;
-  font: 500 15px/26px var(--site-font);
+  font: 500 14px/24px var(--site-font);
   font-variant-ligatures: none;
 }
 
 /* The canvas colour is on the root, so the wash on `body` lies over it. */
 html {
   background-color: var(--ui-color-canvas);
-  scroll-padding-top: calc(var(--site-bar) + 12px);
+  scroll-padding-block: calc(var(--site-bar) + 12px) 24px;
 }
 
 ::selection {
@@ -243,6 +244,14 @@ html {
   opacity: 0.5;
 }
 
+/* The moon or the sun, on a grid of 12 cells of 2px. */
+.theme-switch svg {
+  display: block;
+  height: 24px;
+  shape-rendering: crispEdges;
+  width: 24px;
+}
+
 .whose {
   color: var(--site-ink-strong);
   font-weight: 700;
@@ -267,7 +276,7 @@ html {
 }
 
 .tabs a {
-  line-height: 30px;
+  line-height: 28px;
   padding-inline: 1ch;
   position: relative;
   transition: color 0.2s;
@@ -284,39 +293,12 @@ html {
 
 .tabs-block {
   background: var(--ui-color-accent);
-  height: 30px;
+  height: 28px;
   position: absolute;
   top: 0;
   transition:
     left 0.34s cubic-bezier(0.3, 1.25, 0.5, 1),
     width 0.34s cubic-bezier(0.3, 1.25, 0.5, 1);
-}
-
-/* A key, as the bar and the list of keys draw one. */
-.key {
-  border: 1px solid var(--ui-color-border);
-  color: var(--ui-color-text);
-  display: inline-block;
-  font: inherit;
-  line-height: 22px;
-  min-width: 3ch;
-  padding-inline: 0.8ch;
-  text-align: center;
-}
-
-button.key {
-  cursor: pointer;
-}
-
-button.key:hover {
-  border-color: var(--ui-color-accent);
-  color: var(--site-accent-ink);
-}
-
-@media (hover: none) and (pointer: coarse) {
-  .top .key {
-    display: none;
-  }
 }
 
 .foot {
@@ -393,9 +375,9 @@ button.key:hover {
 .mark {
   display: inline-block;
   flex: none;
-  height: 14px;
+  height: 13px;
   vertical-align: -2px;
-  width: 14px;
+  width: 13px;
 }
 
 .mark-star {
@@ -426,10 +408,9 @@ button.key:hover {
 }
 
 /* ── Items ────────────────────────────────────────────────────────────────
-   One entry of a page's list, and the unit `j` and `k` move by. `.item-target` is the
-   link the focus lands on, or the item takes it itself when it has no link. The
-   selected item lights up as a row, with a bar at its edge and a block after its
-   name. */
+   One entry of a page's list. `.item-target` is the link it is about. An item with the
+   focus in it lights up as a row with a bar at its edge, and one whose `.item-target`
+   has it gets a block after its name. */
 
 .item {
   position: relative;
@@ -451,19 +432,18 @@ button.key:hover {
   position: relative;
 }
 
-.item:is(:focus-visible, :has(.item-target:focus-visible))::before {
+.item:has(:focus-visible)::before {
   border-color: var(--ui-color-accent);
   opacity: 1;
 }
 
 /* The outline stays for a forced-colours theme, which draws no background. */
-.item:focus-visible,
-.item-target:focus-visible {
+:is(.item-target, .work-links .btn):focus-visible {
   outline-color: transparent;
 }
 
 /* The margins take back its width, so it never wraps a title. */
-.item:is(:focus-visible, :has(.item-target:focus-visible)) .item-name::after {
+.item:has(.item-target:focus-visible) .item-name::after {
   animation: blink 1.15s steps(1) 0.5s infinite;
   background: var(--ui-color-accent);
   content: '';
@@ -578,10 +558,10 @@ pixel-portrait:state(live) > img {
 
 .hero-name {
   color: var(--site-ink-strong);
-  font-size: 92px;
+  font-size: 86px;
   font-weight: 700;
   letter-spacing: -0.035em;
-  line-height: 86px;
+  line-height: 80px;
   margin-inline-start: -5px;
 }
 
@@ -594,9 +574,9 @@ pixel-portrait:state(live) > img {
 
 .hero-line {
   color: var(--site-accent-ink);
-  font-size: 24px;
+  font-size: 22px;
   font-style: italic;
-  line-height: 34px;
+  line-height: 32px;
   padding-top: 22px;
 }
 
@@ -662,8 +642,8 @@ pixel-portrait:state(live) > img {
 .links svg {
   color: var(--site-faint);
   flex: none;
-  height: 16px;
-  width: 16px;
+  height: 15px;
+  width: 15px;
 }
 
 .links a:hover,
@@ -697,7 +677,7 @@ pixel-portrait:state(live) > img {
   display: grid;
   gap: 0 3ch;
   grid-template-columns: 28ch minmax(0, 1fr) 27ch 12ch;
-  padding-block: 12px 13px;
+  padding-block: 12px;
 }
 
 .project::before {
@@ -728,8 +708,8 @@ pixel-portrait:state(live) > img {
 }
 
 .project .item-title {
-  font-size: 22px;
-  line-height: 32px;
+  font-size: 20px;
+  line-height: 30px;
 }
 
 .project-text {
@@ -744,6 +724,10 @@ pixel-portrait:state(live) > img {
   font-variant-numeric: tabular-nums;
   grid-template-columns: 9ch 10ch 8ch;
   padding-top: 3px;
+}
+
+.project-numbers a {
+  justify-self: start;
 }
 
 .project-numbers a:hover {
@@ -826,7 +810,7 @@ pixel-cover {
 }
 
 .cover:hover .cover-whole,
-.item:is(:focus-visible, :has(:focus-visible)) .cover-whole,
+.item:has(:focus-visible) .cover-whole,
 .item-cover:hover .cover-whole {
   opacity: 1;
 }
@@ -873,9 +857,9 @@ pixel-cover {
 }
 
 .work .item-title {
-  font-size: 38px;
+  font-size: 35px;
   letter-spacing: -0.02em;
-  line-height: 46px;
+  line-height: 43px;
   text-wrap: balance;
 }
 
@@ -885,7 +869,7 @@ pixel-cover {
 
 .work-text {
   max-width: 68ch;
-  padding-top: 13px;
+  padding-top: 12px;
   text-wrap: pretty;
   white-space: pre-line;
 }
@@ -921,7 +905,7 @@ pixel-cover {
 /* ── CV ───────────────────────────────────────────────────────────────────*/
 
 .section {
-  padding-block: 30px 26px;
+  padding-block: 30px 24px;
 }
 
 .section > .heading {
@@ -944,7 +928,7 @@ pixel-cover {
 }
 
 .entry .item-title {
-  font-size: 18px;
+  font-size: 17px;
   text-wrap: balance;
 }
 
@@ -986,9 +970,9 @@ pixel-cover {
 }
 
 .post-row .item-title {
-  font-size: 30px;
+  font-size: 28px;
   letter-spacing: -0.015em;
-  line-height: 40px;
+  line-height: 38px;
   padding-block: 6px 8px;
   text-wrap: balance;
 }
@@ -1029,15 +1013,15 @@ pixel-cover {
 
 .article-title {
   color: var(--site-ink-strong);
-  font-size: 28px;
+  font-size: 26px;
   font-weight: 700;
-  line-height: 38px;
+  line-height: 36px;
   padding-block: 8px;
   text-wrap: balance;
 }
 
 .article-line {
-  margin-top: 13px;
+  margin-top: 12px;
 }
 
 .back {
@@ -1053,14 +1037,14 @@ md-body {
 }
 
 .prose-site > * {
-  margin-top: 13px;
+  margin-top: 12px;
 }
 
 .prose-site :is(h1, h2, h3, h4) {
   color: var(--site-accent-ink);
-  font-size: 18px;
+  font-size: 17px;
   font-weight: 700;
-  padding-top: 26px;
+  padding-top: 24px;
   scroll-margin-top: var(--site-bar);
   text-wrap: balance;
 }
@@ -1130,7 +1114,7 @@ md-body {
 }
 
 .prose-site blockquote > * + * {
-  margin-top: 13px;
+  margin-top: 12px;
 }
 
 .prose-site li {
@@ -1179,7 +1163,7 @@ md-body {
 .prose-site hr {
   border: 0;
   border-top: 1px solid var(--ui-color-border);
-  margin-block: 39px 26px;
+  margin-block: 36px 24px;
 }
 
 .prose-site .md-table {
@@ -1210,7 +1194,7 @@ md-body {
    `#wide` fragment on the address picks the height, in md-body.js. */
 
 .prose-site figure {
-  margin-block: 26px;
+  margin-block: 24px;
 }
 
 .prose-site .md-frame {
@@ -1415,7 +1399,7 @@ html:has(.img-viewer[open]) {
 /* ── Notices ──────────────────────────────────────────────────────────────*/
 
 .notice {
-  padding-block: 26px;
+  padding-block: 24px;
 }
 
 .build-notice {
@@ -1435,7 +1419,7 @@ html:has(.img-viewer[open]) {
   z-index: 5;
 }
 
-/* ── The list of keys ─────────────────────────────────────────────────────*/
+/* ── Dialogs ──────────────────────────────────────────────────────────────*/
 
 .panel {
   background: var(--ui-color-canvas);
@@ -1451,25 +1435,6 @@ html:has(.img-viewer[open]) {
   max-width: 340px;
 }
 
-.panel-head {
-  align-items: center;
-  display: flex;
-  justify-content: space-between;
-  padding-bottom: 14px;
-}
-
-.keys-list > div {
-  display: grid;
-  gap: 0 2ch;
-  grid-template-columns: 17ch minmax(0, 1fr);
-  padding-block: 3px;
-}
-
-.keys-list dt {
-  display: flex;
-  gap: 0.8ch;
-}
-
 /* ── Buttons ──────────────────────────────────────────────────────────────*/
 
 .btn {
@@ -1480,7 +1445,7 @@ html:has(.img-viewer[open]) {
   display: inline-flex;
   gap: 1ch;
   justify-content: center;
-  line-height: 36px;
+  line-height: 34px;
   padding-inline: 3ch;
   transition:
     background-color 0.15s,
@@ -1494,7 +1459,7 @@ html:has(.img-viewer[open]) {
 }
 
 .btn:hover:not(:disabled),
-.btn.item-target:focus-visible {
+.work-links .btn:focus-visible {
   background: var(--ui-color-accent);
   color: var(--ui-color-primary-contrast);
 }
@@ -1620,7 +1585,7 @@ html:has(.img-viewer[open]) {
   --edit-panel-pad: 20px;
   background: var(--ui-color-surface);
   border-inline-start: 3px solid var(--ui-color-accent);
-  margin-block: 13px;
+  margin-block: 12px;
   padding: var(--edit-panel-pad);
   position: relative;
 }
@@ -1650,7 +1615,7 @@ html:has(.img-viewer[open]) {
   color: var(--ui-color-text);
   display: block;
   font: inherit;
-  min-height: 38px;
+  min-height: 36px;
   padding: 5px 1.2ch;
   width: 100%;
 }
@@ -1734,7 +1699,7 @@ html:has(.img-viewer[open]) {
 }
 
 .edit-row .btn-icon {
-  height: 38px;
+  height: 36px;
 }
 
 .edit-links {
@@ -1766,7 +1731,7 @@ html:has(.img-viewer[open]) {
 .edit-tabs [aria-pressed] {
   color: var(--ui-color-text-muted);
   cursor: pointer;
-  line-height: 30px;
+  line-height: 28px;
   padding-inline: 1ch;
 }
 
@@ -1780,7 +1745,7 @@ html:has(.img-viewer[open]) {
   background: var(--ui-color-canvas);
   border: 1px solid var(--ui-color-border);
   min-height: 8rem;
-  padding: 0 1.2ch 13px;
+  padding: 0 1.2ch 12px;
 }
 
 image-field,
@@ -1790,7 +1755,7 @@ md-editor {
 
 links-editor {
   display: grid;
-  gap: 13px;
+  gap: 12px;
 }
 
 /* ── Arriving ─────────────────────────────────────────────────────────────
@@ -1842,13 +1807,13 @@ links-editor {
   }
 
   .hero-name {
-    font-size: clamp(60px, 8vw, 92px);
+    font-size: clamp(56px, 7.5vw, 86px);
     line-height: 0.94;
   }
 
   .hero-line {
-    font-size: 20px;
-    line-height: 30px;
+    font-size: 19px;
+    line-height: 28px;
   }
 
   .item::before,
@@ -1923,12 +1888,12 @@ links-editor {
 
   .say {
     max-width: none;
-    padding-top: min(76vw, 370px);
+    padding-top: min(88vw, 430px);
     width: 100%;
   }
 
   .hero-name {
-    font-size: clamp(56px, 17vw, 92px);
+    font-size: clamp(52px, 16vw, 86px);
     margin-inline-start: -3px;
   }
 
@@ -1968,13 +1933,13 @@ links-editor {
   }
 
   .work .item-title {
-    font-size: 28px;
-    line-height: 36px;
+    font-size: 26px;
+    line-height: 34px;
   }
 
   .post-row .item-title {
-    font-size: 24px;
-    line-height: 32px;
+    font-size: 22px;
+    line-height: 30px;
   }
 }
 

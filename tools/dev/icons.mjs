@@ -9,20 +9,57 @@ import { join, resolve } from 'node:path';
  * for the reason srl's example gives — Lit parses every template as HTML, so a
  * bare <path> outside an <svg> is an HTMLUnknownElement.
  *
- * Nothing here is authored by hand: lucide primitives are converted to path data
- * by the rules below, and brand paths are copied verbatim.
+ * Lucide primitives are converted to path data by the rules below, and brand paths
+ * are copied verbatim. The two icons of the theme switch are drawn here, in pixels.
  */
 
 const ROOT = resolve(import.meta.dirname, '../..');
 
 const UI = [
-  'sun', 'moon', 'monitor', 'pencil', 'check', 'x', 'plus', 'trash-2',
+  'monitor', 'pencil', 'check', 'x', 'plus', 'trash-2',
   'arrow-up', 'arrow-down', 'arrow-left', 'arrow-up-right', 'external-link',
   'mail', 'link', 'rss',
   'chevron-left', 'chevron-right', 'chevron-down', 'star', 'git-fork',
   'download', 'tag', 'calendar', 'map-pin', 'briefcase', 'copy', 'menu',
   'refresh-cw', 'log-out', 'log-in', 'image', 'crop', 'clock', 'globe',
 ];
+
+/**
+ * Filled icons of 12 by 12 cells. A cell is two units of the 24-unit grid the outlines
+ * use, so it lands on whole pixels at 24px and at 12px.
+ *
+ * @type {Record<string, string[]>}
+ */
+const PIXELS = {
+  sun: [
+    '............',
+    '.....##.....',
+    '..#......#..',
+    '....####....',
+    '...######...',
+    '.#.######.#.',
+    '.#.######.#.',
+    '...######...',
+    '....####....',
+    '..#......#..',
+    '.....##.....',
+    '............',
+  ],
+  moon: [
+    '............',
+    '....###.....',
+    '...###......',
+    '..###.......',
+    '..###.......',
+    '..####......',
+    '..#####...#.',
+    '..#########.',
+    '...#######..',
+    '....#####...',
+    '............',
+    '............',
+  ],
+};
 
 const BRANDS = [
   'github', 'instagram', 'bandcamp', 'goodreads', 'paypal', 'vinted',
@@ -111,6 +148,20 @@ function toPathData(nodes) {
     .join('');
 }
 
+/**
+ * One box for each run of cells in a row.
+ *
+ * @param {string[]} rows
+ * @returns {string}
+ */
+function pixelPath(rows) {
+  return rows
+    .flatMap((row, y) =>
+      [...row.matchAll(/#+/gu)].map(({ 0: run, index }) => `M${index * 2} ${y * 2}h${run.length * 2}v2h${run.length * -2}z`),
+    )
+    .join('');
+}
+
 const lucide = JSON.parse(await readFile(join(ROOT, 'node_modules/lucide-static/icon-nodes.json'), 'utf8'));
 const simple = await import(join(ROOT, 'node_modules/simple-icons/index.mjs'));
 
@@ -121,6 +172,8 @@ for (const name of UI) {
   if (nodes === undefined) throw new Error(`lucide has no icon "${name}"`);
   ui[camel(name)] = toPathData(nodes);
 }
+
+for (const [name, rows] of Object.entries(PIXELS)) ui[name] = pixelPath(rows);
 
 /** @type {Record<string, string>} */
 const brands = {};
@@ -139,8 +192,9 @@ const body = `/**
  *
  * Two families because they render differently. UI outlines come from
  * lucide-static (ISC) and are stroked with currentColor on a 24x24 grid; brand
- * marks come from simple-icons (CC0) and are filled. Every icon is one \`d\`
- * string, which is what lets a template bind it as <path [d]="iconPath(name)">.
+ * marks come from simple-icons (CC0) and are filled. \`sun\` and \`moon\` are this
+ * site's own, in pixels, and are filled too. Every icon is one \`d\` string, which is
+ * what lets a template bind it as <path [d]="iconPath(name)">.
  */
 
 /** @type {Readonly<Record<string, string>>} */
@@ -165,7 +219,7 @@ export function iconPath(name) {
  * @returns {string}
  */
 export function brandPath(name) {
-  return BRAND_ICONS[name] ?? UI_ICONS.link;
+  return BRAND_ICONS[name] ?? UI_ICONS.link ?? '';
 }
 
 /**

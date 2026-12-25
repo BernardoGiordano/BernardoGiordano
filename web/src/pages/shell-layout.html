@@ -15,7 +15,6 @@
           *for="tab of tabs; key: tab.key"
           [href]="tab.path"
           [aria-current]="activeTab === tab.key ? 'page' : null"
-          [aria-keyshortcuts]="$index + 1"
           >{{ t('nav.' + tab.key) }}</a
         >
       </nav>
@@ -32,28 +31,22 @@
           (click)="toggleEditing()"
           [?disabled]="isEditLoading"
           [aria-pressed]="isEditing ? 'true' : 'false'"
-          aria-keyshortcuts="e"
         >
           {{ isEditing ? t('site.editing') : t('site.edit') | lower }}
         </button>
         <button *if="canEdit" type="button" class="word" (click)="signOut()">{{ t('site.signOut') | lower }}</button>
 
-        <!-- Both words are here, and the theme on screen hides its own. A prerendered
+        <!-- Both icons are here, and the theme on screen hides its own. A prerendered
              document does not know which theme it will be read in. -->
-        <button type="button" class="word" (click)="switchTheme()" aria-keyshortcuts="t">
-          <span class="if-dark" [title]="t('site.toLight')">{{ t('site.light') }}</span>
-          <span class="if-light" [title]="t('site.toDark')">{{ t('site.dark') }}</span>
-        </button>
-
-        <button
-          type="button"
-          class="key"
-          (click)="openKeys()"
-          [aria-label]="t('keys.open')"
-          [title]="t('keys.open')"
-          aria-keyshortcuts="?"
-        >
-          ?
+        <button type="button" class="word theme-switch" (click)="switchTheme()">
+          <span class="if-dark" [title]="t('site.toLight')">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path [d]="icon('sun')"></path></svg>
+            <span class="sr-only">{{ t('site.toLight') }}</span>
+          </span>
+          <span class="if-light" [title]="t('site.toDark')">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path [d]="icon('moon')"></path></svg>
+            <span class="sr-only">{{ t('site.toDark') }}</span>
+          </span>
         </button>
       </div>
     </div>
@@ -82,22 +75,3 @@
     </div>
   </footer>
 </div>
-
-<ui-dialog [.open]="keysOpen" label="{{ t('keys.title') }}" panel-class="panel" (close)="closeKeys()">
-  <div class="panel-head">
-    <h2 class="heading">{{ t('keys.title') }}</h2>
-    <button type="button" class="key" (click)="closeKeys()" [aria-label]="t('keys.close')">esc</button>
-  </div>
-
-  <dl class="keys-list">
-    <div *for="row of keys; key: row.does">
-      <dt><kbd *for="cap of row.caps; key: cap" class="key">{{ cap }}</kbd></dt>
-      <dd>{{ row.does }}</dd>
-    </div>
-  </dl>
-
-  <label class="edit-check mt-4">
-    <input type="checkbox" [.checked]="lettersOn" (change)="setLetters($event.target.checked)" />
-    {{ t('keys.letters') }}
-  </label>
-</ui-dialog>

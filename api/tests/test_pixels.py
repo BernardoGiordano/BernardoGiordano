@@ -87,30 +87,40 @@ def test_a_logo_is_padded_and_a_photograph_is_cropped():
     assert pixels._fitted(framed, (240, 240, 250), 76, 50).getpixel((300, 4)) == (240, 240, 250)
 
 
-def test_a_new_avatar_gets_a_map_and_two_stills(media_root):
+def test_a_new_avatar_gets_a_map_and_a_still(media_root):
     answer = pixels.portrait(_stored(media_root, _photo((480, 480)), 480))
 
     folder = config.MEDIA_ROOT / "2026" / "12"
     drawn = json.loads((folder / f"{DIGEST}-480.{pixels.VERSION}.json").read_text("utf-8"))
-    cells = answer["columns"] * answer["rows"]
-    for theme in ("dark", "light"):
-        assert len(drawn[theme]) == cells
-        assert all(0 <= ord(cell) - 48 <= pixels.LEVELS for cell in drawn[theme])
-        with Image.open(folder / answer[theme].rpartition("/")[2]) as still:
-            assert still.size == (answer["columns"], answer["rows"])
+    cells = drawn["cells"]
+    assert len(cells) == answer["columns"] * answer["rows"]
+    assert all(cell == pixels.BARE or 0 <= ord(cell) - 48 <= pixels.LEVELS for cell in cells)
+    with Image.open(folder / answer["still"].rpartition("/")[2]) as still:
+        assert still.size == (answer["columns"], answer["rows"])
+
+
+def test_a_portrait_is_solid_in_the_middle_and_open_at_its_edges():
+    width, height = pixels.PORTRAIT
+    cells = pixels._portrait_map(Image.new("RGB", (480, 480), (0, 0, 0)))["cells"]
+    alpha = pixels._still(cells).getchannel("A")
+
+    # Black, and painted all the same, or the shadows of a face would show the page.
+    assert alpha.crop((70, 40, 100, 80)).getextrema() == (255, 255)
+    assert alpha.crop((0, 0, 1, height)).getextrema() == (0, 0)
+    assert alpha.crop((0, height - 1, width, height)).getextrema() == (0, 0)
 
 
 def test_a_hand_cut_map_wins(media_root, tmp_path_factory, monkeypatch):
     kept = tmp_path_factory.mktemp("portraits")
     width, height = pixels.PORTRAIT
     cells = "o" * (width * height)
-    (kept / f"{DIGEST}.json").write_text(json.dumps({"w": width, "h": height, "dark": cells, "light": cells}))
+    (kept / f"{DIGEST}.json").write_text(json.dumps({"w": width, "h": height, "cells": cells}))
     monkeypatch.setattr(pixels, "HAND_CUT", kept)
 
     answer = pixels.portrait(_stored(media_root, _photo((480, 480)), 480))
 
     written = config.MEDIA_ROOT / answer["map"][len(config.MEDIA_URL) + 1 :]
-    assert json.loads(written.read_text("utf-8"))["dark"] == cells
+    assert json.loads(written.read_text("utf-8"))["cells"] == cells
 
 
 def test_the_files_are_written_once_and_leave_nothing_behind(media_root):

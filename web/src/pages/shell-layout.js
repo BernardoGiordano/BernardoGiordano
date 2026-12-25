@@ -12,14 +12,14 @@ import {
   AUTH_SESSION,
   t,
 } from '@srljs/core';
-import { UiDialog } from '@components/overlays/ui-dialog.js';
 
 import { SiteLinks } from '../components/site-links.js';
 import { keepPrinting } from '../entrance.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
-import { KEYBOARD, switchTheme } from '../services/keyboard.js';
+import { KEYBOARD } from '../services/keyboard.js';
 import { VISITS } from '../services/visits-service.js';
 import { TABS, tabAt } from '../tabs.js';
+import { switchTheme } from '../theme.js';
 
 /** @import { SiteSignals } from '../services/content-service.js' */
 
@@ -105,7 +105,7 @@ export class ShellLayout extends SignalElement {
     return { left, width: widths[at] ?? 0 };
   }
 
-  /** The address as a shell would print it, and what the keyboard has selected in it. */
+  /** The address as a shell would print it, and the item the focus is in. */
   get path() {
     return `~${decodeURIComponent(currentPath.value)}${inject(KEYBOARD).selected.value}`;
   }
@@ -131,46 +131,6 @@ export class ShellLayout extends SignalElement {
   /** @param {string} word */
   lower(word) {
     return word.toLowerCase();
-  }
-
-  /* ── The list of keys ───────────────────────────────────────────────────── */
-
-  get keysOpen() {
-    return inject(KEYBOARD).helpOpen;
-  }
-
-  get lettersOn() {
-    return inject(KEYBOARD).letters;
-  }
-
-  get keys() {
-    const rows = [
-      { caps: ['1', '2', '3', '4'], does: t('keys.tabs') },
-      { caps: ['h', 'l'], does: t('keys.sideways') },
-      { caps: ['j', 'k'], does: t('keys.items') },
-      { caps: ['\u2193', '\u2191'], does: t('keys.arrows') },
-      { caps: ['enter', 'o'], does: t('keys.enter') },
-      { caps: ['esc', 'u'], does: t('keys.back') },
-      { caps: ['t'], does: t('keys.theme') },
-      { caps: ['?'], does: t('keys.help') },
-    ];
-    if (this.canEdit.value) {
-      rows.splice(-1, 0, { caps: ['e'], does: t('keys.edit') }, { caps: ['ctrl', 'enter'], does: t('keys.save') });
-    }
-    return rows;
-  }
-
-  openKeys() {
-    this.keysOpen.value = true;
-  }
-
-  closeKeys() {
-    this.keysOpen.value = false;
-  }
-
-  /** @param {boolean} on */
-  setLetters(on) {
-    inject(KEYBOARD).setLetters(on);
   }
 
   /* ── Editing ────────────────────────────────────────────────────────────── */
@@ -218,5 +178,5 @@ await defineComponent({
   tag: 'shell-layout',
   element: ShellLayout,
   module: import.meta.url,
-  uses: [RouteOutlet, SiteLinks, UiDialog],
+  uses: [RouteOutlet, SiteLinks],
 });

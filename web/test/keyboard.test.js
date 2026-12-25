@@ -8,27 +8,41 @@ import {
   propertySinkFor,
   resolvedTheme,
   setTheme,
-  signal,
 } from '@srljs/core';
 import { assert, mount, present, settled, unmountAll } from '@srljs/core/testing/harness.js';
 
 import { registerAppTemplateGlobals } from '../src/template-globals.js';
 import { Keyboard } from '../src/services/keyboard.js';
-
-/** @import { EditMode } from '../src/services/edit-mode.js' */
+import { switchTheme } from '../src/theme.js';
 
 registerAppTemplateGlobals();
 
-/** Pages with nothing but what the keys act on. `/blog` keeps the order of its posts. */
+/**
+ * Pages with nothing but what the keys act on. The arrows go by where things are, so
+ * `data-at` puts each at its own left and top. The sanitizer lets no button through, so
+ * `data-button` stands for one.
+ */
 const PAGES = {
-  projects: `<div class="item item-cover" data-item="one"><a class="item-target" href="#one">one</a></div>
-    <div class="item item-cover" data-item="two"><a class="item-target" href="#two">two</a></div>`,
-  art: '<div class="item" data-item="a record" ><a class="item-target" href="#r">Listen</a></div>',
-  cv: '<article class="item" data-item="a job">A job</article><article class="item" data-item="another">Another</article>',
-  blog: `<div class="item item-cover" data-item="first-post"><a class="item-target" href="/blog/first-post">First</a></div>
-    <div class="item item-cover" data-item="second-post"><a class="item-target" href="/blog/second-post">Second</a></div>`,
-  post: '<p>A post</p>',
+  projects: `
+    <div class="item-cover" data-item="one">
+      <a class="item-target" href="#one" data-at="20 100">one</a><a href="#one-star" data-at="300 103">one star</a>
+    </div>
+    <div class="item-cover" data-item="two"><a class="item-target" href="#two" data-at="20 160">two</a></div>
+    <div class="item-cover" data-item="three">
+      <a class="item-target" href="#three" data-at="20 220">three</a><a href="#three-star" data-at="300 223">three star</a>
+    </div>`,
+  cv: '<p data-at="20 100">A long read</p><span data-button="on" data-at="20 4000">mail</span>',
+  blog: `
+    <div class="item-cover" data-item="first-post"><a class="item-target" href="/blog/first-post" data-at="20 100">first</a></div>
+    <div class="item-cover" data-item="second-post"><a class="item-target" href="/blog/second-post" data-at="20 160">second</a></div>`,
+  post: `
+    <a href="/blog" data-at="20 100">back</a>
+    <p data-at="20 160"><a href="#wraps">a link<br />on two lines</a> <a href="#beside">beside its end</a></p>
+    <span data-button="off" data-at="20 230">switched off</span>`,
 };
+
+/** srl's sanitizer, whose output the page's Trusted Types policy accepts. */
+const markupOf = /** @type {(markup: string) => unknown} */ (propertySinkFor('template', 'innerHTML', 'keyboard-test'));
 
 /** @param {keyof typeof PAGES} name */
 function page(name) {
@@ -39,18 +53,40 @@ function page(name) {
     element: class extends HTMLElement {
       connectedCallback() {
         this.innerHTML = /** @type {string} */ (markupOf(PAGES[name]));
+        for (const place of this.querySelectorAll('[data-button]')) {
+          const button = document.createElement('button');
+          button.textContent = place.textContent;
+          button.disabled = place.getAttribute('data-button') === 'off';
+          button.setAttribute('data-at', place.getAttribute('data-at') ?? '');
+          place.replaceWith(button);
+        }
+        for (const element of this.querySelectorAll('[data-at]')) {
+          const [left, top] = (element.getAttribute('data-at') ?? '').split(' ');
+          if (element instanceof HTMLElement) {
+            element.style.cssText = `position:absolute;margin:0;white-space:nowrap;left:${left}px;top:${top}px`;
+          }
+        }
       }
     },
   });
 }
 
-/** srl's sanitizer, whose output the page's Trusted Types policy accepts. */
-const markupOf = /** @type {(markup: string) => unknown} */ (propertySinkFor('template', 'innerHTML', 'keyboard-test'));
+/** The bar and the outlet as the shell has them. The real bar marks the tab on screen itself. */
+function mountShell() {
+  const shell = mount(`<div>
+    <header class="top"><nav class="tabs">
+      <a href="/projects">Projects</a> <a href="/cv">CV</a> <a href="/blog">Blog</a>
+    </nav></header>
+    <main></main>
+  </div>`);
+  const bar = present(shell.querySelector('header'), 'the bar');
+  bar.style.cssText = 'position:fixed;top:0;left:0;height:60px;width:100%';
+  return shell;
+}
 
 const post = await page('post');
 const routes = [
   { path: 'projects', component: await page('projects') },
-  { path: 'art', component: await page('art') },
   { path: 'cv', component: await page('cv') },
   { path: 'blog', component: await page('blog') },
   { path: 'blog/:slug', component: post },
@@ -64,13 +100,7 @@ describe('the keys', () => {
   /** @type {{ stop: () => void }} */
   let router;
 
-  let edits = 0;
-  const canEdit = signal(false);
   const start = location.href;
-
-  const mode = /** @type {EditMode} */ (
-    /** @type {unknown} */ ({ canEdit, toggle: () => Promise.resolve((edits += 1)) })
-  );
 
   /** @param {KeyboardEvent} event */
   const onKey = (event) => keyboard.press(event);
@@ -85,6 +115,10 @@ describe('the keys', () => {
    * @returns {Promise<boolean>} whether the site took the key
    */
   async function press(key, init = {}) {
+    for (const tab of document.querySelectorAll('.tabs a')) {
+      if (currentPath.value.startsWith(tab.getAttribute('href') ?? '')) tab.setAttribute('aria-current', 'page');
+      else tab.removeAttribute('aria-current');
+    }
     const event = new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true, ...init });
     (document.activeElement ?? document.body).dispatchEvent(event);
     await navigationSettled();
@@ -92,21 +126,26 @@ describe('the keys', () => {
     return event.defaultPrevented;
   }
 
-  function selected() {
-    return document.activeElement?.closest('[data-item]')?.getAttribute('data-item') ?? '';
+  /** The text of what has the focus, or '' when nothing does. */
+  function focused() {
+    const active = document.activeElement;
+    return active === document.body ? '' : (active?.textContent ?? '').trim();
+  }
+
+  /** Enter, which the browser turns into a click. */
+  async function enter() {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.click();
+    await navigationSettled();
+    await Promise.resolve();
   }
 
   beforeEach(async () => {
-    configurePreferences({ storage: createMemoryStorage() });
-    edits = 0;
-    canEdit.value = false;
-    keyboard = new Keyboard(mode);
+    keyboard = new Keyboard();
     document.addEventListener('keydown', onKey);
     document.addEventListener('focusin', onFocus);
 
     history.replaceState(null, '', '/projects');
-    const host = mount('<div><main></main></div>');
-    router = await attachRouter(host, routes);
+    router = await attachRouter(mountShell(), routes);
   });
 
   afterEach(() => {
@@ -114,94 +153,114 @@ describe('the keys', () => {
     document.removeEventListener('focusin', onFocus);
     router.stop();
     unmountAll();
+    scrollTo(0, 0);
     history.replaceState(null, '', start);
-    setTheme('system');
-    configurePreferences();
   });
 
-  it('open each tab by number, and the one beside', async () => {
-    await press('3');
-    assert.equal(currentPath.value, '/cv');
-    await press('l');
-    assert.equal(currentPath.value, '/blog');
-    await press('l');
-    assert.equal(currentPath.value, '/projects', 'the row of tabs wraps round');
-    await press('h');
-    assert.equal(currentPath.value, '/blog');
-  });
-
-  it('move the real focus through a list, and stop at its ends', async () => {
-    await press('j');
-    assert.equal(selected(), 'one');
+  it('start from the first link under the bar, and go down a row at a time', async () => {
+    assert.ok(await press('ArrowDown'));
+    assert.equal(focused(), 'one');
     assert.equal(document.activeElement?.localName, 'a', 'the link itself, so Enter opens it');
     assert.equal(keyboard.selected.value, '/one', 'and the bar names it');
 
-    await press('j');
-    await press('j');
-    assert.equal(selected(), 'two');
-    await press('k');
-    assert.equal(selected(), 'one');
+    await press('ArrowDown');
+    await press('ArrowDown');
+    assert.equal(focused(), 'three');
+    assert.notOk(await press('ArrowDown'), 'the page scrolls past the last one');
+    await press('ArrowUp');
+    assert.equal(focused(), 'two');
   });
 
-  it('select an item that has no link', async () => {
-    await press('3');
-    await press('j');
-    await press('j');
-    assert.equal(selected(), 'another');
-    assert.equal(document.activeElement?.localName, 'article');
+  it('go sideways along a row, and stay in the column on the next', async () => {
+    await press('ArrowDown');
+    await press('ArrowRight');
+    assert.equal(focused(), 'one star');
+    assert.notOk(await press('ArrowRight'), 'nothing is beside the last one');
+
+    await press('ArrowDown');
+    assert.equal(focused(), 'two', 'a row with one link has one place to go');
+    await press('ArrowUp');
+    await press('ArrowRight');
+    await press('ArrowLeft');
+    assert.equal(focused(), 'one');
   });
 
-  it('leave the arrows to the page until a list of links is selected', async () => {
-    assert.notOk(await press('ArrowDown'), 'it scrolls');
-    await press('j');
+  it('reach the bar from the top of the page, at the tab on screen', async () => {
+    await press('ArrowDown');
+    await press('ArrowUp');
+    assert.equal(focused(), 'Projects');
+    await press('ArrowRight');
+    assert.equal(focused(), 'CV');
+    await press('ArrowDown');
+    assert.equal(focused(), 'one', 'and come back into the page');
+  });
+
+  it('start in the bar when the first press is sideways', async () => {
+    assert.ok(await press('ArrowRight'));
+    assert.equal(focused(), 'Projects');
+  });
+
+  it('scroll where no link is near, and pick one up when it comes', async () => {
+    await press('ArrowRight');
+    await press('ArrowRight');
+    await enter();
+    assert.equal(currentPath.value, '/cv');
+
+    assert.notOk(await press('ArrowDown'), 'the button is thousands of pixels away');
+    scrollTo(0, 4000 - innerHeight);
     assert.ok(await press('ArrowDown'));
-    assert.equal(selected(), 'two');
-    assert.notOk(await press('ArrowDown'), 'and scrolls again past the last one');
+    assert.equal(focused(), 'mail');
 
-    await press('3');
-    await press('j');
-    assert.notOk(await press('ArrowDown'), 'a CV entry can be longer than the window');
+    assert.notOk(await press('ArrowUp'), 'the bar is not above the middle of a page');
   });
 
-  it('open the selected post, and come back with it selected', async () => {
-    await press('4');
-    await press('j');
-    await press('j');
-    await press('o');
-    assert.equal(currentPath.value, '/blog/second-post');
+  it('leave a wrapped link from its last line, and pass over what is switched off', async () => {
+    await press('ArrowRight');
+    await press('ArrowRight');
+    await press('ArrowRight');
+    await enter();
+    await press('ArrowDown');
+    await enter();
+    assert.equal(currentPath.value, '/blog/first-post');
 
-    await press('u');
-    assert.equal(currentPath.value, '/blog');
-    assert.equal(selected(), 'second-post');
+    await press('ArrowDown');
+    assert.equal(focused(), 'back');
+    await press('ArrowDown');
+    assert.equal(document.activeElement?.getAttribute('href'), '#wraps');
+    await press('ArrowRight');
+    assert.equal(focused(), 'beside its end');
+    const off = present(document.querySelector('button:disabled'), 'the button under it');
+    assert.notOk(await press('ArrowDown'), off.textContent ?? '');
   });
 
-  it('let go with Escape first, and leave with the next one', async () => {
-    await press('4');
-    await press('j');
-    await press('o');
-    await press('Escape');
-    assert.equal(currentPath.value, '/blog');
-    assert.equal(selected(), 'first-post');
+  for (const key of ['q', 'Escape']) {
+    it(`go out with ${key}: from a post to its place in the list, to the bar, to nothing`, async () => {
+      await press('ArrowRight');
+      await press('ArrowRight');
+      await press('ArrowRight');
+      await enter();
+      await press('ArrowDown');
+      await press('ArrowDown');
+      await enter();
+      assert.equal(currentPath.value, '/blog/second-post');
 
-    await press('Escape');
-    assert.equal(selected(), '');
-    assert.notOk(await press('Escape'), 'a tab has nowhere to go back to');
-  });
+      await press(key);
+      assert.equal(currentPath.value, '/blog');
+      assert.equal(focused(), 'second');
 
-  it('switch the theme, and follow the system again once both agree', async () => {
-    const before = resolvedTheme.value;
-    await press('t');
-    assert.ok(resolvedTheme.value !== before);
-    await press('t');
-    assert.equal(resolvedTheme.value, before);
-    assert.notOk(await press('t', { repeat: true }), 'a held key does it once');
-  });
+      assert.notOk(await press(key, { repeat: true }), 'a held key goes out once');
+      await press(key);
+      assert.equal(focused(), 'Blog');
+      await press(key);
+      assert.equal(focused(), '');
+      assert.notOk(await press(key), 'there is nowhere further out');
+    });
+  }
 
-  it('start editing for the owner alone', async () => {
-    assert.notOk(await press('e'));
-    canEdit.value = true;
-    assert.ok(await press('e'));
-    assert.equal(edits, 1);
+  it('leave every other key alone', async () => {
+    for (const key of ['1', 'j', 'k', 'h', 'l', 'o', 'u', 't', 'e', '?']) assert.notOk(await press(key), key);
+    assert.equal(currentPath.value, '/projects');
+    assert.equal(focused(), '');
   });
 
   it('stay out of a form, an open dialog and an open editor', async () => {
@@ -210,44 +269,42 @@ describe('the keys', () => {
     panel.append(field);
     document.body.append(panel);
     field.focus();
-    for (const key of ['2', 'j', 't', 'e', '?', 'Escape']) assert.notOk(await press(key), key);
+    for (const key of ['ArrowDown', 'ArrowLeft', 'q', 'Escape']) assert.notOk(await press(key), key);
     panel.remove();
 
     const dialog = document.createElement('dialog');
     document.body.append(dialog);
     dialog.showModal();
-    assert.notOk(await press('2'));
+    assert.notOk(await press('ArrowDown'));
     dialog.remove();
 
     panel.className = 'edit-panel';
     document.body.append(panel);
-    assert.notOk(await press('2'), 'a tab would throw the form away');
+    assert.notOk(await press('ArrowDown'), 'Enter on a tab would throw the form away');
     panel.remove();
-    assert.equal(currentPath.value, '/projects');
   });
 
   it('leave every shortcut with a modifier to the browser', async () => {
-    for (const init of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { isComposing: true }]) {
-      assert.notOk(await press('2', init), JSON.stringify(init));
+    for (const init of [{ metaKey: true }, { ctrlKey: true }, { altKey: true }, { shiftKey: true }, { isComposing: true }]) {
+      assert.notOk(await press('ArrowDown', init), JSON.stringify(init));
     }
-    assert.equal(currentPath.value, '/projects');
+  });
+});
+
+describe('the theme switch', () => {
+  beforeEach(() => configurePreferences({ storage: createMemoryStorage() }));
+
+  afterEach(() => {
+    setTheme('system');
+    configurePreferences();
   });
 
-  it('open the list of keys', async () => {
-    assert.ok(await press('?', { shiftKey: true }));
-    assert.ok(keyboard.helpOpen.value);
-  });
-
-  it('can be switched off, all but Escape and the arrows, and stay off', async () => {
-    keyboard.setLetters(false);
-    assert.notOk(await press('2'));
-    assert.notOk(await press('j'));
-
-    /** @type {HTMLElement} */ (present(document.querySelector('.item-target'), 'a link')).focus();
-    assert.ok(await press('ArrowDown'));
-    assert.ok(await press('Escape'));
-
-    assert.notOk(new Keyboard(mode).letters.value, 'the next visit remembers');
+  it('goes to the other theme and back', () => {
+    const before = resolvedTheme.value;
+    switchTheme();
+    assert.ok(resolvedTheme.value !== before);
+    switchTheme();
+    assert.equal(resolvedTheme.value, before);
   });
 });
 

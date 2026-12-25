@@ -3,14 +3,13 @@
  *
  * Two families because they render differently. UI outlines come from
  * lucide-static (ISC) and are stroked with currentColor on a 24x24 grid; brand
- * marks come from simple-icons (CC0) and are filled. Every icon is one `d`
- * string, which is what lets a template bind it as <path [d]="iconPath(name)">.
+ * marks come from simple-icons (CC0) and are filled. `sun` and `moon` are this
+ * site's own, in pixels, and are filled too. Every icon is one `d` string, which is
+ * what lets a template bind it as <path [d]="iconPath(name)">.
  */
 
 /** @type {Readonly<Record<string, string>>} */
 const UI_ICONS = {
-  "sun": "M8 12A4 4 0 1 0 16 12A4 4 0 1 0 8 12M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41",
-  "moon": "M20.985 12.486a9 9 0 1 1-9.473-9.472c.405-.022.617.46.402.803a6 6 0 0 0 8.268 8.268c.344-.215.825-.004.803.401",
   "monitor": "M4 3h16a2 2 0 0 1 2 2v10a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-10a2 2 0 0 1 2 -2ZM8 21L16 21M12 17L12 21",
   "pencil": "M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497zM15 5l4 4",
   "check": "M20 6 9 17l-5-5",
@@ -43,7 +42,9 @@ const UI_ICONS = {
   "image": "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2 2 0 0 1 2 -2ZM7 9A2 2 0 1 0 11 9A2 2 0 1 0 7 9M21 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21",
   "crop": "M6 2v14a2 2 0 0 0 2 2h14M18 22V8a2 2 0 0 0-2-2H2",
   "clock": "M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12M12 6v6l4 2",
-  "globe": "M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"
+  "globe": "M2 12A10 10 0 1 0 22 12A10 10 0 1 0 2 12M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20",
+  "sun": "M10 2h4v2h-4zM4 4h2v2h-2zM18 4h2v2h-2zM8 6h8v2h-8zM6 8h12v2h-12zM2 10h2v2h-2zM6 10h12v2h-12zM20 10h2v2h-2zM2 12h2v2h-2zM6 12h12v2h-12zM20 12h2v2h-2zM6 14h12v2h-12zM8 16h8v2h-8zM4 18h2v2h-2zM18 18h2v2h-2zM10 20h4v2h-4z",
+  "moon": "M8 2h6v2h-6zM6 4h6v2h-6zM4 6h6v2h-6zM4 8h6v2h-6zM4 10h8v2h-8zM4 12h10v2h-10zM20 12h2v2h-2zM4 14h18v2h-18zM6 16h14v2h-14zM8 18h10v2h-10z"
 };
 
 /** @type {Readonly<Record<string, string>>} */

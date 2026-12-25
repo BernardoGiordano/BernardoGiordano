@@ -6,7 +6,8 @@
   "description": "Personal site: projects, art, CV and blog, built on srl",
   "license": "MIT",
   "scripts": {
-    "start": "srl serve --app web --open --proxy /api/=http://127.0.0.1:8001 --proxy /auth/=http://127.0.0.1:8001 --proxy /media/=http://127.0.0.1:8001 --proxy /feed.xml=http://127.0.0.1:8001 --proxy /sitemap.xml=http://127.0.0.1:8001 --proxy /robots.txt=http://127.0.0.1:8001",
+    "start": "trap 'kill $!' EXIT; npm run api & curl -sf -o /dev/null --retry 30 --retry-delay 1 --retry-all-errors http://127.0.0.1:8001/api/site && npm run serve -- --open",
+    "api": "docker start santella-dev-mysql && cd api && set -a && . ./.env.local && set +a && exec .venv/bin/uvicorn app.main:app --port 8001 --reload --reload-dir app",
     "serve": "srl serve --app web --proxy /api/=http://127.0.0.1:8001 --proxy /auth/=http://127.0.0.1:8001 --proxy /media/=http://127.0.0.1:8001 --proxy /feed.xml=http://127.0.0.1:8001 --proxy /sitemap.xml=http://127.0.0.1:8001 --proxy /robots.txt=http://127.0.0.1:8001",
     "build": "srl build --app web",
     "build:prerender": "node tools/deploy/prerender.mjs",

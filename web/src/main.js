@@ -64,7 +64,7 @@ await startApplication({
     provide(VISITS, () => new VisitsService(inject(API_CLIENT)));
     provide(MEDIA, () => new MediaService(inject(AUTH_SESSION)));
     provide(EDIT_MODE, () => new EditMode(inject(AUTH_SESSION)));
-    provide(KEYBOARD, () => new Keyboard(inject(EDIT_MODE)));
+    provide(KEYBOARD, () => new Keyboard());
   },
 
   /* Before the first route resolves, so a reload on /blog/<slug> does not paint

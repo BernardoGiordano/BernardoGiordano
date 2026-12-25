@@ -26,8 +26,6 @@
     "skip": "Skip to the page",
     "sections": "Sections",
     "elsewhere": "Elsewhere",
-    "light": "light",
-    "dark": "dark",
     "toLight": "Switch to the light theme",
     "toDark": "Switch to the dark theme",
     "editing": "editing"
@@ -275,21 +273,5 @@
     "mail": "mail",
     "nowEmpty": "Nothing set",
     "edit": "Edit profile"
-  },
-  "keys": {
-    "title": "Keys",
-    "open": "List of keys",
-    "close": "Close",
-    "letters": "Single-letter keys are on",
-    "tabs": "Projects, Art, CV, Blog",
-    "sideways": "the tab before, the tab after",
-    "items": "the next item, the one before",
-    "arrows": "the same, inside a list of links",
-    "enter": "open what is selected",
-    "back": "let go, or back to the list",
-    "theme": "light or dark",
-    "edit": "start or stop editing",
-    "help": "this list",
-    "save": "save the open editor"
   }
 }
