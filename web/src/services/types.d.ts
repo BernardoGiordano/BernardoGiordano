@@ -1,9 +1,10 @@
 /** An avatar as the home page draws it, one pixel a cell. See api/app/pixels.py. */
 export interface PortraitPixels {
-  /** The address of its brightness map: `{ w, h, cells }`, one character a cell. */
+  /** The address of its brightness map: `{ w, h, dark, light }`, one character a cell. */
   map: string;
-  /** The same picture as an image. */
-  still: string;
+  /** The same picture as an image, per theme. */
+  dark: string;
+  light: string;
   columns: number;
   rows: number;
 }

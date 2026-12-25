@@ -1,4 +1,4 @@
-import { SignalElement, defineComponent } from '@srljs/core';
+import { SignalElement, defineComponent, effect, resolvedTheme } from '@srljs/core';
 
 /** @import { PortraitPixels } from '../services/types.js' */
 
@@ -15,23 +15,23 @@ const BAYER = [
 const LEVELS = 63;
 const ZERO = 48;
 
-/** A cell the page shows through, a space in the map. */
-const BARE = -1;
-
 const STEPS = 5;
 
 /** How long the picture takes to gather, and the pause between two frames. */
 const GATHER_MS = 1800;
 const FRAME_MS = { busy: 32, idle: 110 };
 
+/** How far into gathering a change of theme starts, so the figure stays readable. */
+const REGATHER_FROM_MS = 500;
+
 /**
  * The portrait, drawn one pixel a cell from its brightness map. It gathers out of
- * noise, keeps a faint shimmer, and lights up under the pointer. It brings its own dark
- * ground, so it is the same picture in both themes.
+ * noise, keeps a faint shimmer, and lights up under the pointer. Each theme has its own
+ * map and colours, and a change of theme gathers the picture again.
  *
- * The still under the canvas is that picture, for a page whose script is late. It goes
- * once the canvas draws. `live` is a custom state and not an attribute, because a
- * prerendered document would carry the attribute without the drawing.
+ * The two stills under the canvas are the same picture, for a page whose script is
+ * late. They go once the canvas draws. `live` is a custom state and not an attribute,
+ * because a prerendered document would carry the attribute without the drawing.
  */
 export class PixelPortrait extends SignalElement {
   static properties = {
@@ -43,10 +43,10 @@ export class PixelPortrait extends SignalElement {
 
   #internals = typeof this.attachInternals === 'function' ? this.attachInternals() : null;
 
-  /** @type {{ cells: Int8Array, grain: Float32Array } | null} */
+  /** @type {{ dark: Uint8Array, light: Uint8Array, grain: Float32Array } | null} */
   #map = null;
 
-  /** The ground and the five steps over it, each as red, green and blue. */
+  /** The five colours of the theme on screen, each as red, green and blue. */
   #ramp = [[0]];
 
   /** When the picture began to gather. */
@@ -75,6 +75,21 @@ export class PixelPortrait extends SignalElement {
     });
     seen.observe(this);
     signal.addEventListener('abort', () => seen.disconnect());
+
+    let shown = '';
+    const stop = effect(() => {
+      const theme = resolvedTheme.value;
+      if (shown !== '' && shown !== theme) this.#born = performance.now() - REGATHER_FROM_MS;
+      shown = theme;
+
+      // srl writes `data-theme` just after this signal, and the colours follow that.
+      queueMicrotask(() => {
+        if (signal.aborted) return;
+        this.#ramp = this.#readRamp();
+        this.#paint(performance.now());
+      });
+    });
+    signal.addEventListener('abort', stop);
   }
 
   onDestroy() {
@@ -97,14 +112,15 @@ export class PixelPortrait extends SignalElement {
     try {
       const response = await fetch(url, { signal: this.lifetime });
       if (!response.ok) return;
-      const { cells } = /** @type {{ cells: string }} */ (await response.json());
+      const map = /** @type {{ dark: string, light: string }} */ (await response.json());
       if (this.pixels?.map !== url) return;
       this.#map = {
-        cells: Int8Array.from(cells, (cell) => Math.max(BARE, cell.charCodeAt(0) - ZERO)),
-        grain: Float32Array.from(cells, () => Math.random()),
+        dark: Uint8Array.from(map.dark, (cell) => cell.charCodeAt(0) - ZERO),
+        light: Uint8Array.from(map.light, (cell) => cell.charCodeAt(0) - ZERO),
+        grain: Float32Array.from(map.dark, () => Math.random()),
       };
     } catch {
-      // The still stays.
+      // The stills stay.
       return;
     }
 
@@ -142,7 +158,8 @@ export class PixelPortrait extends SignalElement {
     if (context === null || map === null || pixels === null) return;
 
     const { columns, rows } = pixels;
-    const { cells, grain } = map;
+    const cells = resolvedTheme.value === 'dark' ? map.dark : map.light;
+    const { grain } = map;
     const image = context.createImageData(columns, rows);
     const out = image.data;
     const calm = this.#calm?.matches === true;
@@ -156,15 +173,12 @@ export class PixelPortrait extends SignalElement {
 
     for (let y = 0, i = 0; y < rows; y++) {
       for (let x = 0; x < columns; x++, i++) {
-        const cell = cells[i] ?? BARE;
-        if (cell === BARE) continue;
-        const level = cell / LEVELS;
+        const level = (cells[i] ?? 0) / LEVELS;
         const seed = grain[i] ?? 0;
         let value = level;
-        let settled = 1;
 
         if (gathered < 1) {
-          settled = Math.max(0, Math.min(1, gathered * 1.7 - seed * 0.7));
+          const settled = Math.max(0, Math.min(1, gathered * 1.7 - seed * 0.7));
           const noise = level > 0.03 ? 0.3 * ((seed * 97 + beat * 0.37) % 1) * Math.min(1, gathered * 3) : 0;
           value = level * settled + noise * (1 - settled);
         } else if (!calm && level > 0.02 && level < 0.45 && (seed * 1000 + beat) % 47 < 1) {
@@ -177,9 +191,8 @@ export class PixelPortrait extends SignalElement {
         }
 
         const threshold = ((BAYER[(y & 7) * 8 + (x & 7)] ?? 0) + 0.5) / 64;
-        const step = Math.min(STEPS, Math.floor(value * STEPS + threshold));
-        const colour = this.#ramp[step];
-        if (colour === undefined || (step === 0 && settled < 0.5)) continue;
+        const colour = this.#ramp[Math.min(STEPS, Math.floor(value * STEPS + threshold)) - 1];
+        if (colour === undefined) continue;
         const at = i * 4;
         out[at] = colour[0] ?? 0;
         out[at + 1] = colour[1] ?? 0;
@@ -201,14 +214,14 @@ export class PixelPortrait extends SignalElement {
   }
 
   /**
-   * `--site-pixel-0` to `-5`. A custom property reads back as it was written, so each
-   * colour goes through `color`.
+   * `--site-pixel-1` to `-5`, resolved for the theme on screen. A custom property
+   * reads back as it was written, so each colour goes through `color`.
    */
   #readRamp() {
     const canvas = this.#canvas;
     if (canvas === null) return [[0]];
-    const ramp = Array.from({ length: STEPS + 1 }, (_, step) => {
-      canvas.style.color = `var(--site-pixel-${String(step)})`;
+    const ramp = Array.from({ length: STEPS }, (_, step) => {
+      canvas.style.color = `var(--site-pixel-${String(step + 1)})`;
       return (getComputedStyle(canvas).color.match(/\d+/gu) ?? []).map(Number);
     });
     canvas.removeAttribute('style');
@@ -216,8 +229,8 @@ export class PixelPortrait extends SignalElement {
   }
 
   get #isStillShown() {
-    const still = this.querySelector('img');
-    return still !== null && still.complete && getComputedStyle(still).opacity !== '0';
+    const still = [...this.querySelectorAll('img')].find((image) => image.getClientRects().length > 0);
+    return still !== undefined && still.complete && getComputedStyle(still).opacity !== '0';
   }
 
   get #canvas() {

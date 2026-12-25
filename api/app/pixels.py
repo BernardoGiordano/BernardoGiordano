@@ -1,8 +1,8 @@
 """The pixel treatment of a stored picture, for the two places the theme draws one.
 
 `dissolve` writes a cover that breaks into pixels along one side. `portrait` writes
-the brightness map the home page's canvas draws, and a still of it for a page whose
-script has not started. Both keep their colours in either theme.
+the brightness map the home page's canvas draws, and a still of it per theme for a
+page whose script has not started.
 
 Everything is written beside the WebP it came from the first time a page asks, as
 `media.shareable` does, so a new upload needs no extra step. The names carry VERSION
@@ -18,7 +18,7 @@ from PIL import Image, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
 
 from . import config, media
 
-VERSION = "p2"
+VERSION = "p3"
 
 # A cell is 4 CSS pixels on the page, and 8 in the file for a 2x screen.
 CELL = 8
@@ -31,13 +31,13 @@ POST = {"columns": 76, "high": 54, "low": 50, "side": "left"}
 SPILL = 0.5
 SPILL_RAMP = ("#2c284d", "#5d5294", "#7a6dc0", "#9184d9", "#d2cefd")
 
-# The portrait's grid, and `--site-pixel-0` to `-5` of web/site.css.
+# The portrait's grid, and `--site-pixel-1` to `-5` of web/site.css per theme.
 PORTRAIT = (164, 142)
-PORTRAIT_RAMP = ("#161826", "#3a3464", "#5d5294", "#9184d9", "#d2cefd", "#f5f4ff")
+PORTRAIT_RAMPS = {
+    "dark": ("#3a3464", "#5d5294", "#9184d9", "#d2cefd", "#f5f4ff"),
+    "light": ("#c3bdf0", "#9184d9", "#6a5ea8", "#4a4180", "#292b31"),
+}
 LEVELS = 63
-
-# A cell of the map that is not painted, so the page shows through.
-BARE = " "
 
 # Maps cut out by hand, named after the picture they belong to. One wins over the map
 # `_portrait_map` would compute, because no rule here finds a figure's outline.
@@ -91,8 +91,8 @@ def dissolve(url: str, box: dict) -> dict | None:
 
 
 def portrait(url: str) -> dict | None:
-    """The brightness map of an avatar and its still, or None for a picture this site did
-    not store."""
+    """The brightness map of an avatar and its two stills, or None for a picture this
+    site did not store."""
     source = media.stored_file(url)
     if source is None:
         return None
@@ -108,7 +108,8 @@ def portrait(url: str) -> dict | None:
         folder = url.rpartition("/")[0]
         _known[key] = {
             "map": f"{folder}/{stem}.json",
-            "still": f"{folder}/{stem}-still.webp",
+            "dark": f"{folder}/{stem}-dark.webp",
+            "light": f"{folder}/{stem}-light.webp",
             "columns": PORTRAIT[0],
             "rows": PORTRAIT[1],
         }
@@ -214,19 +215,20 @@ def _write_portrait(source: Path, stem: str) -> None:
         with Image.open(source) as image:
             drawn = _portrait_map(image)
 
-    with media.written_whole(source.with_name(f"{stem}-still.webp")) as temporary:
-        _still(drawn["cells"]).save(temporary, "WEBP", lossless=True, method=6)
+    for theme, ramp in PORTRAIT_RAMPS.items():
+        with media.written_whole(source.with_name(f"{stem}-{theme}.webp")) as temporary:
+            _still(drawn[theme], ramp).save(temporary, "WEBP", lossless=True, method=6)
 
-    # Last, because its presence says the still is there too.
+    # Last, because its presence says the stills are there too.
     with media.written_whole(source.with_name(f"{stem}.json")) as temporary:
         temporary.write_text(json.dumps(drawn, separators=(",", ":")), "utf-8")
 
 
 def _portrait_map(image: Image.Image) -> dict:
-    """The brightness of each cell, one character a cell, and BARE where there is none.
+    """The brightness of each cell per theme, one character a cell.
 
-    The middle of the picture, where a head and shoulders are, keeps its full contrast.
-    The rest is quieter, and breaks up into the page toward the edges."""
+    The middle of the picture, where a head and shoulders are, keeps its full
+    contrast. The rest is quieter and fades out toward the text and the page below."""
     width, height = PORTRAIT
     side = 150
     margin = width - side
@@ -236,8 +238,7 @@ def _portrait_map(image: Image.Image) -> dict:
     soft = grey.filter(ImageFilter.GaussianBlur(1.2)).load()
     grey = grey.load()
 
-    noise = random.Random(7)
-    cells = []
+    dark, light = [], []
     for row in range(height):
         for column in range(width):
             across = column - margin
@@ -251,12 +252,10 @@ def _portrait_map(image: Image.Image) -> dict:
             down = 1 - _smooth(y, 0.6, 1.02)
 
             behind = (1 - figure) * edge * 0.62
-            fade = _threshold(height - 1 - row, column) * 0.5 + noise.random() * 0.5
-            is_painted = fade < min(1.0, figure + behind) * (1 - _smooth(y, 0.84, 1.0))
-            light = (value**1.12 * 0.9 * figure + value**1.25 * behind) * down
-            cells.append(_encoded(light) if is_painted else BARE)
+            dark.append((value**1.12 * 0.9 * figure + value**1.25 * behind) * down)
+            light.append(((1 - value) ** 1.05 * 0.97 * figure + (1 - value) ** 1.5 * behind) * down)
 
-    return {"w": width, "h": height, "cells": "".join(cells)}
+    return {"w": width, "h": height, "dark": _encode(dark), "light": _encode(light)}
 
 
 def _figure(x: float, y: float) -> float:
@@ -266,21 +265,20 @@ def _figure(x: float, y: float) -> float:
     return 1 - _smooth(min(head, shoulders), 0.72, 1.12)
 
 
-def _encoded(value: float) -> str:
-    return chr(48 + round(min(max(value, 0.0), 1.0) * LEVELS))
+def _encode(values) -> str:
+    return "".join(chr(48 + round(min(max(value, 0.0), 1.0) * LEVELS)) for value in values)
 
 
-def _still(cells: str) -> Image.Image:
-    """The map as the canvas draws it once it is still, one pixel a cell."""
+def _still(cells: str, ramp) -> Image.Image:
+    """One theme's map as the canvas draws it once it is still, one pixel a cell."""
     width, height = PORTRAIT
-    colours = [_rgb(value) for value in PORTRAIT_RAMP]
+    colours = [_rgb(value) for value in ramp]
     out = Image.new("RGBA", (width, height))
     for index, cell in enumerate(cells):
-        if cell == BARE:
-            continue
         row, column = divmod(index, width)
         step = min(5, int((ord(cell) - 48) / LEVELS * 5 + _threshold(row, column)))
-        out.putpixel((column, row), (*colours[step], 255))
+        if step > 0:
+            out.putpixel((column, row), (*colours[step - 1], 255))
     return out
 
 

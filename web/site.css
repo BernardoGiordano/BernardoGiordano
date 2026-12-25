@@ -49,14 +49,13 @@
   --site-band: light-dark(rgb(93 82 148 / 8%), rgb(145 132 217 / 9%));
   --site-wash: light-dark(rgb(93 82 148 / 8%), rgb(145 132 217 / 9%));
 
-  /* The portrait's ground and the five steps over it, faintest first. It is the same
-     picture in both themes. api/app/pixels.py draws the still with the same values. */
-  --site-pixel-0: #161826;
-  --site-pixel-1: #3a3464;
-  --site-pixel-2: #5d5294;
-  --site-pixel-3: #9184d9;
-  --site-pixel-4: #d2cefd;
-  --site-pixel-5: #f5f4ff;
+  /* The portrait's five steps, faintest first. api/app/pixels.py draws the stills with
+     the same values. */
+  --site-pixel-1: light-dark(#c3bdf0, #3a3464);
+  --site-pixel-2: light-dark(#9184d9, #5d5294);
+  --site-pixel-3: light-dark(#6a5ea8, #9184d9);
+  --site-pixel-4: light-dark(#4a4180, #d2cefd);
+  --site-pixel-5: light-dark(#292b31, #f5f4ff);
 
   /* A photograph is shown on a dark veil in both themes. */
   --site-veil: rgb(9 10 16 / 88%);
