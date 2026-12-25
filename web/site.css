@@ -10,6 +10,10 @@
    is not named here. */
 
 :root {
+  /* The build rewrites `light-dark()` into variables that it sets beside a
+     `color-scheme` in this bundle. Without these three every colour here is invalid. */
+  color-scheme: light dark;
+
   --ui-color-canvas: light-dark(#f3f5fe, #161826);
   --ui-color-surface: light-dark(#e4e7f5, #1f2130);
   --ui-color-surface-raised: light-dark(#e4e7f5, #1f2130);
@@ -58,6 +62,14 @@
   --site-veil: rgb(9 10 16 / 88%);
   --site-veil-ink: rgb(233 233 237 / 72%);
   --site-veil-ink-strong: rgb(245 245 250 / 96%);
+}
+
+[data-theme='light'] {
+  color-scheme: light;
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 /* ── Type ─────────────────────────────────────────────────────────────────
