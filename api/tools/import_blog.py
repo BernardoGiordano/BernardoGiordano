@@ -1,6 +1,8 @@
 """Import the Hugo blog into MySQL.
 
-  python tools/import_blog.py <hugo-repo> [--dry-run] [--limit N]
+  python tools/import_blog.py <hugo-repo> [--folder=reviews] [--limit=N] [--dry-run]
+
+`--folder` takes one directory of content/posts and leaves the others alone.
 
 Frontmatter comes out with PyYAML, covers and inline images go through the same
 media pipeline as an upload (so they are resized, converted and stripped of EXIF
@@ -26,8 +28,18 @@ from app.routers.posts import reading_minutes  # noqa: E402
 FRONTMATTER = re.compile(r"\A---\s*\n(.*?)\n---\s*\n(.*)\Z", re.S)
 INLINE_IMAGE = re.compile(r'!\[([^\]]*)\]\(([^)\s]+)(?:\s+"([^"]*)")?\)')
 
+MORE = re.compile(r"\s*<!--more-->\s*")
+
 # Two files are not posts.
 SKIP = {"search", "archives"}
+
+
+def typeset(body: str) -> str:
+    """What Hugo did to the text as it rendered it: `--` is an en dash, `---` an em
+    dash, and the summary marker prints nothing."""
+    body = MORE.sub("\n\n", body)
+    body = re.sub(r"(?<![-|])---(?![-|])(?=[^\n])", "—", body)
+    return re.sub(r"(?<![-|])--(?![-|>])", "–", body).strip()
 
 
 def slugify(stem: str) -> str:
@@ -42,7 +54,7 @@ def first_paragraph(body: str, limit: int = 240) -> str:
         text = re.sub(r"</?[a-z][^>]*>", "", text)
         text = re.sub(r"[#*_>`]", "", text).strip()
         if len(text) > 40:
-            return text[:limit].rstrip() + ("…" if len(text) > limit else "")
+            return text if len(text) <= limit else text[:limit].rsplit(None, 1)[0].rstrip(" ,;:–—") + "…"
     return ""
 
 
@@ -76,8 +88,10 @@ def main() -> None:
     dry_run = "--dry-run" in sys.argv
     limit = next((int(a.split("=")[1]) for a in sys.argv if a.startswith("--limit=")), None)
 
+    folder = next((a.split("=")[1] for a in sys.argv if a.startswith("--folder=")), "")
+
     static_root = hugo / "static"
-    files = sorted(p for p in (hugo / "content" / "posts").rglob("*.md") if p.stem not in SKIP)
+    files = sorted(p for p in (hugo / "content" / "posts" / folder).rglob("*.md") if p.stem not in SKIP)
     if limit:
         files = files[:limit]
 
@@ -93,7 +107,7 @@ def main() -> None:
             continue
 
         meta = yaml.safe_load(match.group(1)) or {}
-        body = match.group(2).strip()
+        body = typeset(match.group(2))
         slug = slugify(path.stem)
         title = str(meta.get("title", path.stem)).strip()
         published = str(meta.get("date", ""))[:10]
