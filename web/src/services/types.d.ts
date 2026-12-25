@@ -12,6 +12,9 @@ export interface PortraitPixels {
 /** A cover that breaks into pixels along one side, and its size in cells. */
 export interface CoverPixels {
   url: string;
+  /** The address of the frames between the broken cover and the whole one. */
+  mask: string;
+  frames: number;
   columns: number;
   rows: number;
   /** The cells beside the picture that its pixels spill into. */

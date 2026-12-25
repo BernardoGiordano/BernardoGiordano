@@ -63,6 +63,58 @@ def test_a_cover_is_whole_on_one_side_and_gone_on_the_other(media_root, box, who
     assert columns[gone][0] == 0
 
 
+def _shown(answer):
+    """Which cells of the photograph and of the still each frame shows."""
+    columns, rows = answer["columns"], answer["rows"]
+    with Image.open(config.MEDIA_ROOT / answer["mask"][len(config.MEDIA_URL) + 1 :]) as drawn:
+        alpha = drawn.convert("RGBA").getchannel("A")
+    assert alpha.size == (2 * columns + answer["spill"], rows * answer["frames"])
+    frames = [alpha.crop((0, top, alpha.width, top + rows)) for top in range(0, alpha.height, rows)]
+    return [
+        (frame.crop((0, 0, columns, rows)).tobytes(), frame.crop((columns, 0, frame.width, rows)))
+        for frame in frames
+    ]
+
+
+@pytest.mark.parametrize(("box", "beside"), [(pixels.ART, "right"), (pixels.POST, "left")])
+def test_a_cover_comes_together_one_cell_at_a_time(media_root, box, beside):
+    answer = pixels.dissolve(_stored(media_root, _photo((960, 700))), box)
+    columns, rows, spill = answer["columns"], answer["rows"], answer["spill"]
+    frames = _shown(answer)
+
+    edge = columns if beside == "right" else 0
+    spilled = [still.crop((edge, 0, edge + spill, rows)).tobytes() for _, still in frames]
+    photographs = [photograph for photograph, _ in frames]
+
+    with Image.open(config.MEDIA_ROOT / answer["url"][len(config.MEDIA_URL) + 1 :]) as drawn:
+        still = drawn.convert("RGBA").getchannel("A").resize((columns + spill, rows), Image.NEAREST)
+    assert spilled[0] == still.crop((edge, 0, edge + spill, rows)).tobytes(), "the broken cover is its still"
+    assert set(photographs[-1]) == {255}, "the whole cover is all photograph"
+    assert set(spilled[-1]) == {0}, "and has nothing beside it"
+    for before, after in zip(photographs, photographs[1:]):
+        assert all(b <= a for b, a in zip(before, after)), "a cell that has turned stays turned"
+    for before, after in zip(spilled, spilled[1:]):
+        assert all(b >= a for b, a in zip(before, after)), "a pixel that has gone stays gone"
+
+
+def test_the_still_leaves_no_line_at_the_edge_of_a_whole_cover(media_root):
+    answer = pixels.dissolve(_stored(media_root, _photo((960, 700))), pixels.ART)
+
+    _, still = _shown(answer)[-1]
+    last = answer["columns"] - 1
+    assert still.crop((last, 0, last + 1, answer["rows"])).getextrema() == (0, 0)
+
+
+def test_covers_of_one_size_share_a_mask(media_root):
+    first = pixels.dissolve(_stored(media_root, _photo((960, 700))), pixels.ART)
+    second = pixels.dissolve(_stored(media_root, _photo((480, 350)), 480), pixels.ART)
+    flipped = pixels.dissolve(_stored(media_root, _photo((960, 700))), pixels.POST)
+
+    assert first["url"] != second["url"]
+    assert first["mask"] == second["mask"] != flipped["mask"]
+    assert media.base_of(first["mask"]) is None
+
+
 def test_a_cover_says_which_ground_it_was_padded_with(media_root):
     logo = Image.new("RGB", (960, 240), (240, 240, 250))
     logo.paste((200, 0, 0), (300, 100, 660, 140))

@@ -761,42 +761,69 @@ pixel-portrait:state(live) > img {
 }
 
 /* ── Covers ───────────────────────────────────────────────────────────────
-   A cover breaks into pixels along one side, and is whole under the pointer or the
-   focus. `--columns`, `--rows` and `--spill` are its size in cells of 4px, which
-   api/app/pixels.py decides. */
+   A cover breaks into pixels along one side, and comes together under the pointer or
+   the focus. `--columns`, `--rows` and `--spill` are its size in cells of 4px, which
+   api/app/pixels.py decides.
+
+   `--mask` holds `--frames` frames in a column, one pixel a cell, and `--frame` is the
+   one on screen. A frame has two parts side by side. The photograph is cut by the left
+   part and the still by the right one, so a cell shows one of them and never a blend. */
+
+@property --frame {
+  syntax: '<integer>';
+  inherits: true;
+  initial-value: 0;
+}
 
 pixel-cover {
   display: block;
 }
 
 .cover {
-  aspect-ratio: calc(var(--columns) + var(--spill)) / var(--rows);
-  max-width: calc((var(--columns) + var(--spill)) * 4px);
+  --across: calc(var(--columns) + var(--spill));
+
+  aspect-ratio: var(--across) / var(--rows);
+  max-width: calc(var(--across) * 4px);
   position: relative;
+  transition: --frame 0.8s cubic-bezier(0.3, 0.6, 0.3, 1);
   width: 100%;
+}
+
+.cover > * {
+  image-rendering: pixelated;
+  inset-block: 0;
+  mask-position: var(--part) calc(var(--frame) / (var(--frames) - 1) * 100%);
+  mask-repeat: no-repeat;
+  mask-size: calc((var(--columns) + var(--across)) / var(--wide) * 100%) calc(var(--frames) * 100%);
+  position: absolute;
+  width: calc(var(--wide) / var(--across) * 100%);
 }
 
 .cover img {
   display: block;
   height: 100%;
-  position: absolute;
-}
-
-.cover-pixels {
-  inset: 0;
+  image-rendering: auto;
+  object-fit: cover;
   width: 100%;
 }
 
-.cover-whole {
-  inset-block: 0;
-  left: 0;
-  object-fit: cover;
-  opacity: 0;
-  transition: opacity 0.4s steps(6);
-  width: calc(var(--columns) / (var(--columns) + var(--spill)) * 100%);
+.cover-pixels {
+  --part: 100%;
+  --wide: var(--across);
+
+  mask-image: var(--mask, none);
 }
 
-.cover-padded {
+/* Without a mask the photograph stays hidden and the still is all there is. */
+.cover-whole {
+  --part: 0%;
+  --wide: var(--columns);
+
+  left: 0;
+  mask-image: var(--mask, linear-gradient(transparent, transparent));
+}
+
+.cover .cover-padded {
   object-fit: contain;
 }
 
@@ -811,17 +838,19 @@ pixel-cover {
   max-width: min(100%, 336px);
 }
 
-.cover:hover .cover-whole,
-.item:has(:focus-visible) .cover-whole,
-.item-cover:hover .cover-whole {
-  opacity: 1;
+.cover:hover,
+.item:has(:focus-visible) .cover,
+.item-cover:hover .cover {
+  --frame: calc(var(--frames) - 1);
+
+  transition-duration: 0.6s;
 }
 
 /* Without a pointer, a cover comes together as it crosses the middle of the screen. */
 @supports (animation-timeline: view()) {
   @media (hover: none) and (prefers-reduced-motion: no-preference) {
-    .cover-whole {
-      animation: whole steps(6) both;
+    .cover {
+      animation: whole linear both;
       animation-timeline: view();
     }
   }
@@ -829,18 +858,18 @@ pixel-cover {
 
 @keyframes whole {
   0%,
-  34% {
-    opacity: 0;
+  30% {
+    --frame: 0;
   }
 
   46%,
   60% {
-    opacity: 1;
+    --frame: calc(var(--frames) - 1);
   }
 
-  72%,
+  76%,
   100% {
-    opacity: 0;
+    --frame: 0;
   }
 }
 
@@ -1779,7 +1808,7 @@ links-editor {
   }
 }
 
-.cover-pixels {
+pixel-cover {
   animation: paint 1s steps(20) calc(0.1s - var(--played, 0ms)) backwards;
 }
 

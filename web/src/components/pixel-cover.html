@@ -4,18 +4,22 @@
   [style.--columns]="pixels.columns"
   [style.--rows]="pixels.rows"
   [style.--spill]="pixels.spill"
+  [style.--frames]="pixels.frames"
+  [style.--mask]="mask"
 >
-  <img class="cover-pixels" [src]="pixels.url" alt="" [loading]="loading" />
-  <img
-    class="cover-whole {{ pixels.ground ? 'cover-padded' : '' }}"
-    [style.background-color]="pixels.ground"
-    [src]="src"
-    [srcset]="srcset || null"
-    [sizes]="sizes"
-    [alt]="alt"
-    loading="lazy"
-    decoding="async"
-  />
+  <div class="cover-pixels"><img [src]="pixels.url" alt="" [loading]="loading" /></div>
+  <div class="cover-whole">
+    <img
+      class="{{ pixels.ground ? 'cover-padded' : '' }}"
+      [style.background-color]="pixels.ground"
+      [src]="src"
+      [srcset]="srcset || null"
+      [sizes]="sizes"
+      [alt]="alt"
+      loading="lazy"
+      decoding="async"
+    />
+  </div>
 </div>
 
 <img *else class="cover-plain" [src]="src" [srcset]="srcset || null" [sizes]="sizes" [alt]="alt" [loading]="loading" />

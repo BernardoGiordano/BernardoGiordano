@@ -1,12 +1,13 @@
 """The pixel treatment of a stored picture, for the two places the theme draws one.
 
-`dissolve` writes a cover that breaks into pixels along one side. `portrait` writes
-the brightness map the home page's canvas draws, and a still of it per theme for a
-page whose script has not started.
+`dissolve` writes a cover that breaks into pixels along one side, and the mask that
+puts it back together. `portrait` writes the brightness map the home page's canvas
+draws, and a still of it per theme for a page whose script has not started.
 
-Everything is written beside the WebP it came from the first time a page asks, as
-`media.shareable` does, so a new upload needs no extra step. The names carry VERSION
-because nginx serves /media as immutable. Change it with the look.
+Everything is written the first time a page asks, as `media.shareable` does, so a new
+upload needs no extra step. A mask depends on a cover's size alone, so covers of one
+size share it. Every other file sits beside the WebP it came from. The names carry
+VERSION because nginx serves /media as immutable. Change it with the look.
 """
 
 import json
@@ -29,6 +30,12 @@ ART = {"columns": 84, "high": 96, "side": "right"}
 POST = {"columns": 76, "high": 54, "low": 50, "side": "left"}
 
 SPILL = 0.5
+
+# How many frames a cover takes to come together, the broken one and the whole one
+# included, and the folder of MEDIA_ROOT that holds the masks.
+FRAMES = 24
+MASKS = "covers"
+
 SPILL_RAMP = ("#2c284d", "#5d5294", "#7a6dc0", "#9184d9", "#d2cefd")
 
 # The portrait's grid, and `--site-pixel-1` to `-5` of web/site.css per theme.
@@ -60,8 +67,8 @@ _known: dict[tuple, dict] = {}
 
 
 def dissolve(url: str, box: dict) -> dict | None:
-    """The dissolving copy of a cover and its size in cells, or None for a picture
-    this site did not store. `ground` is the colour a logo is padded with, or ''."""
+    """The dissolving copy of a cover, its mask and its size in cells, or None for a
+    picture this site did not store. `ground` is the colour a logo is padded with, or ''."""
     source = media.stored_file(url)
     if source is None:
         return None
@@ -78,10 +85,13 @@ def dissolve(url: str, box: dict) -> dict | None:
                     drawn = _dissolved(_fitted(picture, ground, columns, rows), box["side"])
                     with media.written_whole(target) as temporary:
                         drawn.save(temporary, "WEBP", quality=86, method=6)
+            mask = _mask(columns, rows, box["side"])
         except (UnidentifiedImageError, OSError):
             return None
         _known[key] = {
             "url": f"{url.rpartition('/')[0]}/{target.name}",
+            "mask": mask,
+            "frames": FRAMES,
             "columns": columns,
             "rows": rows,
             "spill": _spill(columns),
@@ -170,8 +180,7 @@ def _dissolved(photo: Image.Image, side: str) -> Image.Image:
         photo = ImageOps.mirror(photo)
 
     grey = ImageOps.autocontrast(photo.convert("L").resize((columns, rows), Image.LANCZOS), cutoff=1).load()
-    noise = random.Random(7)
-    grain = [[noise.random() for _ in range(columns + _spill(columns))] for _ in range(rows)]
+    grain = _grain(columns, rows)
     width = columns + _spill(columns)
 
     colours = Image.new("RGB", (width, rows))
@@ -181,20 +190,16 @@ def _dissolved(photo: Image.Image, side: str) -> Image.Image:
 
     for row in range(rows):
         for column in range(width):
-            x = column / columns
-            bayer = _threshold(row, column)
-            is_pixel = bayer * 0.55 + grain[row][column] * 0.45 < _smooth(x, 0.62, 1.02)
-            if not is_pixel:
+            if _breaks(grain, row, column) >= _broken(column / columns):
                 kept.putpixel((column, row), column < columns)
                 continue
 
             # The spill repeats the picture backwards, so its light carries over the edge.
             mirrored = column if column < columns else 2 * columns - 1 - column
             light = (grey[mirrored, row] / 255) ** 0.62
-            fade = _threshold(rows - 1 - row, column) * 0.4 + grain[row][width - 1 - column] * 0.6
-            colours.putpixel((column, row), ramp[min(4, int(light * 4 + bayer * 1.2))])
+            colours.putpixel((column, row), ramp[min(4, int(light * 4 + _threshold(row, column) * 1.2))])
             painted.putpixel((column, row), 1)
-            kept.putpixel((column, row), fade >= _smooth(x, 0.84, 1 + SPILL * 0.98))
+            kept.putpixel((column, row), _lasts(grain, row, column) >= _gone(column / columns))
 
     size = (width * CELL, rows * CELL)
     out = Image.new("RGB", size)
@@ -202,6 +207,85 @@ def _dissolved(photo: Image.Image, side: str) -> Image.Image:
     out.paste(colours.resize(size, Image.NEAREST), (0, 0), painted.resize(size, Image.NEAREST))
     out.putalpha(kept.resize(size, Image.NEAREST).convert("L"))
     return ImageOps.mirror(out) if side == "left" else out
+
+
+# The dissolve as a function of how whole the cover is, from 0 to 1. A cell breaks and
+# goes missing by its own rank, and the two limits move past those ranks. The still is
+# drawn at 0, so every frame of the mask is the same dissolve with less of it left.
+
+
+def _grain(columns: int, rows: int) -> list[list[float]]:
+    noise = random.Random(7)
+    return [[noise.random() for _ in range(columns + _spill(columns))] for _ in range(rows)]
+
+
+def _breaks(grain, row: int, column: int) -> float:
+    """A cell's rank among those that turn from photograph to pixel."""
+    return _threshold(row, column) * 0.55 + grain[row][column] * 0.45
+
+
+def _lasts(grain, row: int, column: int) -> float:
+    """A cell's rank among the pixels that go missing."""
+    return _threshold(len(grain) - 1 - row, column) * 0.4 + grain[row][-1 - column] * 0.6
+
+
+def _broken(x: float, whole: float = 0) -> float:
+    """The share of cells that are pixels. The band moves off the photograph's edge."""
+    return _smooth(x, 0.62 + 0.4 * whole, 1.02 + 0.4 * whole)
+
+
+def _gone(x: float, whole: float = 0) -> float:
+    """The share of pixels that are missing. The spill shrinks back to the edge."""
+    return _smooth(x, 0.84, 1 + SPILL * 0.98 * (1 - whole))
+
+
+def _mask(columns: int, rows: int, side: str) -> str:
+    """The address of the mask for one size of cover, one pixel a cell.
+
+    The frames are stacked from broken to whole. Each has two parts side by side. The
+    left one says where the photograph shows, and is as wide as the photograph. The
+    right one says where the still shows, and is as wide as the photograph and its
+    spill."""
+    target = config.MEDIA_ROOT / MASKS / f"{VERSION}-{side}-{columns}x{rows}.webp"
+    if not target.is_file():
+        target.parent.mkdir(exist_ok=True)
+        with media.written_whole(target) as temporary:
+            _frames(columns, rows, side).save(temporary, "WEBP", lossless=True, method=6)
+    return f"{config.MEDIA_URL}/{MASKS}/{target.name}"
+
+
+def _frames(columns: int, rows: int, side: str) -> Image.Image:
+    grain = _grain(columns, rows)
+    width = columns + _spill(columns)
+    photo = Image.new("1", (columns, rows * FRAMES))
+    still = Image.new("1", (width, rows * FRAMES), 1)
+
+    for frame in range(FRAMES):
+        whole = frame / (FRAMES - 1)
+        for column in range(width):
+            broken, gone = _broken(column / columns, whole), _gone(column / columns, whole)
+            for row in range(rows):
+                at = (column, frame * rows + row)
+                if column >= columns:
+                    still.putpixel(at, _lasts(grain, row, column) >= gone)
+                    continue
+
+                whole_here = _breaks(grain, row, column) >= broken
+                photo.putpixel(at, whole_here)
+
+                # The photograph covers the still, but its outer edge can fall inside a
+                # screen pixel. A lit cell under that edge would leave a hairline.
+                if column == columns - 1:
+                    still.putpixel(at, not whole_here)
+
+    if side == "left":
+        photo, still = ImageOps.mirror(photo), ImageOps.mirror(still)
+    shown = Image.new("L", (columns + width, rows * FRAMES))
+    shown.paste(photo, (0, 0))
+    shown.paste(still, (columns, 0))
+    out = Image.new("RGBA", shown.size)
+    out.putalpha(shown)
+    return out
 
 
 # ── the portrait ─────────────────────────────────────────────────────────────

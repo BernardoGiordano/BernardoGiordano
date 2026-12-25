@@ -3,9 +3,9 @@ import { SignalElement, defineComponent } from '@srljs/core';
 /** @import { CoverPixels } from '../services/types.js' */
 
 /**
- * A cover that breaks into pixels along one side, and is whole under the pointer or
- * the focus. The backend draws the broken one. A picture it did not store has none,
- * and shows as it is.
+ * A cover that breaks into pixels along one side, and comes together cell by cell under
+ * the pointer or the focus. The backend draws the broken one and the mask that site.css
+ * plays between the two. A picture it did not store has neither, and shows as it is.
  */
 export class PixelCover extends SignalElement {
   static properties = {
@@ -32,6 +32,10 @@ export class PixelCover extends SignalElement {
 
   get loading() {
     return this.eager ? 'eager' : 'lazy';
+  }
+
+  get mask() {
+    return this.pixels?.mask ? `url("${this.pixels.mask}")` : null;
   }
 
   /** The picture's own width, without the pixels beside it. */
