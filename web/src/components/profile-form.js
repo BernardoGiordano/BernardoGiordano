@@ -4,7 +4,6 @@ import {
   inject,
   field,
   group,
-  email,
   maxLength,
   required,
 } from '@srljs/core';
@@ -75,7 +74,6 @@ export class ProfileForm extends EditorElement {
       now: values.now.trim(),
       available: values.available.trim(),
       location: values.location.trim(),
-      email: values.email.trim(),
       avatarUrl: values.avatarUrl,
     };
     this.commit(this.form, () => inject(CONTENT).saveProfile(patch));
@@ -100,7 +98,6 @@ function buildForm(record) {
     now: field(record?.now ?? '', [maxLength(255)]),
     available: field(record?.available ?? '', [maxLength(128)]),
     location: field(record?.location ?? '', [maxLength(128)]),
-    email: field(record?.email ?? '', [email(), maxLength(255)]),
     avatarUrl: field(record?.avatarUrl ?? '', [maxLength(512)]),
   });
 }

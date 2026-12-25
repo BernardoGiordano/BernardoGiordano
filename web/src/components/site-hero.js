@@ -1,4 +1,4 @@
-import { SignalElement, defineComponent, schedule, signal, inject } from '@srljs/core';
+import { SignalElement, defineComponent, signal, inject } from '@srljs/core';
 
 import { CONTENT } from '../services/content-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
@@ -9,19 +9,6 @@ import { SiteLinks } from './site-links.js';
 /** Who the site is about: the name, the facts beside it and the portrait. */
 export class SiteHero extends SignalElement {
   editing = signal(false);
-  copied = signal(false);
-
-  /**
-   * Cancels the "copied" flash. Held, so a second copy does not have the first one's
-   * timer end its confirmation early.
-   *
-   * @type {(() => void) | undefined}
-   */
-  #unflash;
-
-  onDestroy() {
-    this.#unflash?.();
-  }
 
   get profile() {
     return inject(CONTENT).profile;
@@ -42,18 +29,6 @@ export class SiteHero extends SignalElement {
 
   close() {
     this.editing.value = false;
-  }
-
-  copyEmail() {
-    const email = this.profile.value?.email ?? '';
-    if (email === '') return;
-    void navigator.clipboard.writeText(email).then(() => {
-      this.copied.value = true;
-      this.#unflash?.();
-      this.#unflash = schedule(() => {
-        this.copied.value = false;
-      }, 1600);
-    });
   }
 }
 

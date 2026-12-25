@@ -14,7 +14,6 @@ PROFILE_COLUMNS = {
     "current": "`current`",
     "now": "now_text",
     "available": "available",
-    "email": "email",
     "avatarUrl": "avatar_url",
 }
 

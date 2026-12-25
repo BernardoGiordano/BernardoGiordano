@@ -83,16 +83,6 @@
     >
       <input class="edit-input" />
     </ui-field>
-
-    <ui-field
-      name="email"
-      label="{{ t('editor.email') }}"
-      label-class="edit-label"
-      error-class="edit-error"
-      [.field]="form.fields.email"
-    >
-      <input class="edit-input" type="email" />
-    </ui-field>
   </div>
 
   <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>

@@ -35,7 +35,6 @@ def profile_json(row, srcset: str = "", share: str = "", pixels: dict | None = N
         "current": row["current"],
         "now": row["now_text"],
         "available": row["available"],
-        "email": row["email"],
         "avatarUrl": row["avatar_url"],
         "avatarSrcset": srcset,
         "avatarShareUrl": share,
@@ -213,7 +212,6 @@ class ProfilePatch(BaseModel):
     current: str | None = Field(default=None, max_length=255)
     now: str | None = Field(default=None, max_length=255)
     available: str | None = Field(default=None, max_length=128)
-    email: str | None = Field(default=None, max_length=255)
     avatarUrl: str | None = Field(default=None, max_length=512)
 
 

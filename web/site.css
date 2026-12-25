@@ -597,15 +597,6 @@ pixel-portrait:state(live) > img {
   font-style: italic;
 }
 
-.hero-facts button {
-  cursor: pointer;
-  text-align: start;
-}
-
-.hero-facts button:hover {
-  color: var(--site-accent-ink);
-}
-
 .dot {
   animation: ping 2.8s ease-out infinite;
   background: var(--site-green);

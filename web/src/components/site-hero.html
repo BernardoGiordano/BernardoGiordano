@@ -44,13 +44,6 @@
           <dt>{{ t('profile.status') }}</dt>
           <dd><span class="dot" aria-hidden="true"></span>{{ profile?.available ?? '' }}</dd>
         </div>
-        <div *if="profile?.email">
-          <dt>{{ t('profile.mail') }}</dt>
-          <dd>
-            <button type="button" (click)="copyEmail()" [title]="t('site.copyEmail')">{{ profile?.email ?? '' }}</button>
-            <span class="muted" role="status">{{ copied ? t('site.copied') : '' }}</span>
-          </dd>
-        </div>
       </dl>
 
       <button *if="canEdit" type="button" class="btn mt-4" data-opener (click)="open()">{{ t('profile.edit') }}</button>

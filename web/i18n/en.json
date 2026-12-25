@@ -1,7 +1,5 @@
 {
   "site": {
-    "copyEmail": "Copy email address",
-    "copied": "Copied",
     "builtWith": "built with srl",
     "feed": "rss",
     "signIn": "Sign in",
@@ -248,7 +246,6 @@
     "now": "Now",
     "available": "Availability",
     "location": "Location",
-    "email": "Email",
     "cropMove": "The picture. Arrow keys move it."
   },
   "ui": {
@@ -270,7 +267,6 @@
     "place": "place",
     "now": "now",
     "status": "status",
-    "mail": "mail",
     "nowEmpty": "Nothing set",
     "edit": "Edit profile"
   }

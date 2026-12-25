@@ -34,7 +34,6 @@ export interface Profile {
   avatarShareUrl: string;
   /** Null without an avatar, or for one this site did not store. */
   avatarPixels: PortraitPixels | null;
-  email: string;
 }
 
 export interface SiteLink {
