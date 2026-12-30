@@ -1,27 +1,30 @@
-<form *if="isOffered" class="section newsletter" (submit)="submit($event)">
-  <h2 class="heading">{{ t('newsletter.title') }}</h2>
-  <p class="muted">
-    {{ t('newsletter.lead') }} <a href="/privacy" class="newsletter-privacy">{{ t('newsletter.privacy') }}</a>
-  </p>
-
-  <!-- The field has no name. A prerendered page can send this form before its script
-       runs, and a named field would then put the address in the URL. -->
-  <div class="newsletter-row">
-    <label>
-      <span class="sr-only">{{ t('newsletter.email') }}</span>
-      <input
-        type="email"
-        required
-        maxlength="254"
-        autocomplete="email"
-        [placeholder]="t('newsletter.email')"
-        class="edit-input"
-      />
-    </label>
-    <button type="submit" [?disabled]="busy" class="btn btn-primary">
-      {{ busy ? t('newsletter.submitting') : t('newsletter.submit') }}
-    </button>
+<form *if="isOffered" class="newsletter" (submit)="submit($event)">
+  <div>
+    <h2 class="heading">{{ t('newsletter.title') }}</h2>
+    <p>{{ t('newsletter.lead') }}</p>
   </div>
 
-  <p class="{{ failed ? 'edit-error' : '' }}" role="status">{{ message }}</p>
+  <div>
+    <!-- The field has no name. A prerendered page can send this form before its script
+         runs, and a named field would then put the address in the URL. -->
+    <div class="newsletter-row">
+      <label>
+        <span class="sr-only">{{ t('newsletter.email') }}</span>
+        <input
+          type="email"
+          required
+          maxlength="254"
+          autocomplete="email"
+          [placeholder]="t('newsletter.email')"
+          class="edit-input"
+        />
+      </label>
+      <button type="submit" [?disabled]="busy" class="btn btn-primary">
+        {{ busy ? t('newsletter.submitting') : t('newsletter.submit') }}
+      </button>
+    </div>
+
+    <p class="{{ failed ? 'edit-error' : '' }}" role="status">{{ message }}</p>
+    <a href="/privacy" class="newsletter-privacy">{{ t('newsletter.privacy') }}</a>
+  </div>
 </form>

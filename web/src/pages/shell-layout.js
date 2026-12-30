@@ -13,6 +13,7 @@ import {
   t,
 } from '@srljs/core';
 
+import { NewsletterForm } from '../components/newsletter-form.js';
 import { SiteLinks } from '../components/site-links.js';
 import { keepPrinting } from '../entrance.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
@@ -183,5 +184,5 @@ await defineComponent({
   tag: 'shell-layout',
   element: ShellLayout,
   module: import.meta.url,
-  uses: [RouteOutlet, SiteLinks],
+  uses: [NewsletterForm, RouteOutlet, SiteLinks],
 });

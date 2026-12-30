@@ -131,9 +131,9 @@
     "footnoteBack": "Back to reference {number}"
   },
   "newsletter": {
-    "title": "New posts by email",
-    "lead": "I write when there is something new to read. Unsubscribe whenever you like.",
-    "privacy": "What happens to your address",
+    "title": "Get new posts by email",
+    "lead": "One email when I publish something new, and nothing else. Unsubscribe at any time.",
+    "privacy": "How I use your address",
     "email": "Email address",
     "submit": "Sign up",
     "submitting": "Signing up",

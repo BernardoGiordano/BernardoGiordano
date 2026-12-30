@@ -1041,7 +1041,16 @@ newsletter-form {
 }
 
 .newsletter {
-  max-width: 68ch;
+  border-top: 1px solid var(--ui-color-border);
+  display: grid;
+  gap: 16px 6ch;
+  grid-template-columns: minmax(0, 46ch) minmax(0, 58ch);
+  justify-content: space-between;
+  padding-block: 30px 44px;
+}
+
+.newsletter .heading {
+  padding-bottom: 8px;
 }
 
 .newsletter-privacy {
@@ -1055,7 +1064,7 @@ newsletter-form {
   display: flex;
   flex-wrap: wrap;
   gap: 12px 2ch;
-  padding-block: 14px 8px;
+  padding-bottom: 10px;
 }
 
 .newsletter-row > label {
@@ -1968,6 +1977,7 @@ pixel-cover {
   .project,
   .work,
   .entry,
+  .newsletter,
   .post-row {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -2032,6 +2042,7 @@ pixel-cover {
 @media print {
   .top,
   .foot,
+  .newsletter,
   .hero-portrait,
   .player {
     display: none;

@@ -9,7 +9,6 @@ import {
 
 import { BLOG } from '../services/blog-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
-import { NewsletterForm } from '../components/newsletter-form.js';
 import { PixelCover } from '../components/pixel-cover.js';
 import { printPage } from '../entrance.js';
 import { tagPath } from '../routes.js';
@@ -154,9 +153,4 @@ export class BlogPage extends SignalElement {
   }
 }
 
-await defineComponent({
-  tag: 'blog-page',
-  element: BlogPage,
-  module: import.meta.url,
-  uses: [NewsletterForm, PixelCover],
-});
+await defineComponent({ tag: 'blog-page', element: BlogPage, module: import.meta.url, uses: [PixelCover] });

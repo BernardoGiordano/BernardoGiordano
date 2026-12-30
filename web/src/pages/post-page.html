@@ -42,7 +42,5 @@
         <a *for="name of post?.tags ?? []; key: name" [href]="tagHref(name)">{{ name }}</a>
       </div>
     </section>
-
-    <newsletter-form></newsletter-form>
   </div>
 </article>
