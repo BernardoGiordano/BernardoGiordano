@@ -46,8 +46,11 @@ PORTRAIT_RAMPS = {
 }
 LEVELS = 63
 
+# What a cut-out figure stands on, so that nothing around it is drawn in either theme.
+GROUNDS = {"dark": 0, "light": 255}
+
 # Maps cut out by hand, named after the picture they belong to. One wins over the map
-# `_portrait_map` would compute, because no rule here finds a figure's outline.
+# `_portrait_map` would compute.
 HAND_CUT = Path(__file__).with_name("portraits")
 
 BAYER = (
@@ -311,35 +314,71 @@ def _write_portrait(source: Path, stem: str) -> None:
 def _portrait_map(image: Image.Image) -> dict:
     """The brightness of each cell per theme, one character a cell.
 
-    The middle of the picture, where a head and shoulders are, keeps its full
-    contrast. The rest is quieter and fades out toward the text and the page below."""
+    A cut-out picture brings its figure's outline, so only the figure is drawn. In any
+    other, the middle, where a head and shoulders are, keeps its full contrast. The rest
+    is quieter and fades out toward the text and the page below."""
     width, height = PORTRAIT
     side = 150
     margin = width - side
 
-    square = ImageOps.fit(image.convert("L"), (480, 480), Image.LANCZOS)
-    grey = ImageOps.autocontrast(square, cutoff=(1, 2)).resize((side, side), Image.BOX)
-    soft = grey.filter(ImageFilter.GaussianBlur(1.2)).load()
-    grey = grey.load()
+    cut = _cut_out(image)
+    tones = _tones(image, side, cut)
 
-    dark, light = [], []
+    drawn = {"dark": [], "light": []}
     for row in range(height):
         for column in range(width):
             across = column - margin
-            at = abs(across)
-            value = grey[at, row] / 255
-            value = min(max(value + (value - soft[at, row] / 255) * 0.55, 0.0), 1.0)
-
             x, y = column / width, row / height
-            figure = _figure(across / side, row / side) * (1 - _smooth(x, 0.86, 1.0))
-            edge = _smooth(x, 0.02, 0.5) * (1 - _smooth(x, 0.7, 0.99)) * _smooth(y, -0.02, 0.16)
+            if cut:
+                figure, edge = _smooth(across / side, 0.0, 0.12) * (1 - _smooth(x, 0.86, 1.0)), 0.0
+            else:
+                figure = _figure(across / side, row / side) * (1 - _smooth(x, 0.86, 1.0))
+                edge = _smooth(x, 0.02, 0.5) * (1 - _smooth(x, 0.7, 0.99)) * _smooth(y, -0.02, 0.16)
+            behind = (1 - figure) * edge * 0.62
             down = 1 - _smooth(y, 0.6, 1.02)
 
-            behind = (1 - figure) * edge * 0.62
-            dark.append((value**1.12 * 0.9 * figure + value**1.25 * behind) * down)
-            light.append(((1 - value) ** 1.05 * 0.97 * figure + (1 - value) ** 1.5 * behind) * down)
+            lit = _crisp(tones["dark"], abs(across), row)
+            inked = 1 - _crisp(tones["light"], abs(across), row)
+            drawn["dark"].append((lit**1.12 * 0.9 * figure + lit**1.25 * behind) * down)
+            drawn["light"].append((inked**1.05 * 0.97 * figure + inked**1.5 * behind) * down)
 
-    return {"w": width, "h": height, "dark": _encode(dark), "light": _encode(light)}
+    return {"w": width, "h": height, "dark": _encode(drawn["dark"]), "light": _encode(drawn["light"])}
+
+
+def _cut_out(image: Image.Image) -> bool:
+    """Whether a tenth of the picture or more is transparent. Rounded corners are less."""
+    if "A" not in image.getbands():
+        return False
+    return ImageStat.Stat(image.getchannel("A")).mean[0] < 255 * 0.9
+
+
+def _tones(image: Image.Image, side: int, cut: bool) -> dict:
+    """The picture in grey per theme, one pixel a cell, each with its blurred copy."""
+    square = (480, 480)
+    if cut:
+        fitted = ImageOps.fit(image.convert("RGBA"), square, Image.LANCZOS)
+        alpha = fitted.getchannel("A")
+        solid = alpha.point(lambda value: 255 if value > 127 else 0)
+        figure = ImageOps.autocontrast(fitted.convert("L"), cutoff=(1, 2), mask=solid)
+        greys = {
+            theme: Image.composite(figure, Image.new("L", square, ground), alpha) for theme, ground in GROUNDS.items()
+        }
+    else:
+        grey = ImageOps.autocontrast(ImageOps.fit(image.convert("L"), square, Image.LANCZOS), cutoff=(1, 2))
+        greys = dict.fromkeys(GROUNDS, grey)
+
+    tones = {}
+    for theme, grey in greys.items():
+        cells = grey.resize((side, side), Image.BOX)
+        tones[theme] = cells.load(), cells.filter(ImageFilter.GaussianBlur(1.2)).load()
+    return tones
+
+
+def _crisp(tones, column: int, row: int) -> float:
+    """A cell's brightness from 0 to 1, pushed away from that of the cells around it."""
+    grey, soft = tones
+    value = grey[column, row] / 255
+    return min(max(value + (value - soft[column, row] / 255) * 0.55, 0.0), 1.0)
 
 
 def _figure(x: float, y: float) -> float:

@@ -152,6 +152,38 @@ def test_a_new_avatar_gets_a_map_and_two_stills(media_root):
             assert still.size == (answer["columns"], answer["rows"])
 
 
+def _cells(drawn, theme, columns):
+    """One theme's map as rows of brightness, from 0 to LEVELS."""
+    values = [ord(cell) - 48 for cell in drawn[theme]]
+    return [values[at : at + columns] for at in range(0, len(values), columns)]
+
+
+def test_nothing_is_drawn_around_a_cut_out_figure():
+    picture = Image.new("RGBA", (480, 480))
+    picture.paste(_photo((160, 240)), (160, 120))
+    drawn = pixels._portrait_map(picture)
+
+    for theme in ("dark", "light"):
+        rows = _cells(drawn, theme, drawn["w"])
+        assert any(rows[60]), "the figure is drawn"
+        assert not any(map(any, rows[:30])), "above it"
+        assert not any(row[column] for row in rows for column in (*range(55), *range(125, 164))), "beside it"
+
+
+def test_a_picture_without_transparency_needs_none():
+    photo = _photo((480, 480))
+    rounded = photo.convert("RGBA")
+    rounded.paste((0, 0, 0, 0), (0, 0, 40, 40))
+
+    assert not pixels._cut_out(photo)
+    assert not pixels._cut_out(photo.convert("RGBA"))
+    assert not pixels._cut_out(rounded), "a corner is no outline"
+    assert pixels._portrait_map(photo.convert("RGBA")) == pixels._portrait_map(photo)
+
+    ground = _cells(pixels._portrait_map(photo), "light", pixels.PORTRAIT[0])
+    assert any(ground[40][20:40]), "the ground of an opaque picture is still drawn"
+
+
 def test_a_hand_cut_map_wins(media_root, tmp_path_factory, monkeypatch):
     kept = tmp_path_factory.mktemp("portraits")
     width, height = pixels.PORTRAIT
