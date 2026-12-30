@@ -3,8 +3,8 @@ import { API_CLIENT, ApiError, SignalElement, defineComponent, inject, signal, t
 import { CONTENT } from '../services/content-service.js';
 
 /**
- * Where a reader signs up for new posts by email. It draws nothing while the backend
- * has no newsletter to sign up to.
+ * Where a reader signs up for project updates and new posts by email. It draws nothing
+ * while the backend has no newsletter to sign up to.
  */
 export class NewsletterForm extends SignalElement {
   busy = signal(false);

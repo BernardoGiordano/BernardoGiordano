@@ -150,8 +150,8 @@
     "draftVersion": "{label} (draft)"
   },
   "newsletter": {
-    "title": "Get new posts by email",
-    "lead": "One email when I publish something new, and nothing else. Unsubscribe at any time.",
+    "title": "Get project updates by email",
+    "lead": "Periodic news about all my projects, new blog posts when I publish them, and nothing else. Unsubscribe at any time.",
     "privacy": "How I use your address",
     "email": "Email address",
     "submit": "Sign up",
