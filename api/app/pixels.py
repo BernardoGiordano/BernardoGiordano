@@ -15,7 +15,7 @@ import math
 import random
 from pathlib import Path
 
-from PIL import Image, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
+from PIL import Image, ImageChops, ImageFilter, ImageOps, ImageStat, UnidentifiedImageError
 
 from . import config, media
 
@@ -82,13 +82,13 @@ def dissolve(url: str, box: dict) -> dict | None:
         try:
             with Image.open(source) as image:
                 columns, rows = _cells(image.size, box)
-                picture = image.convert("RGB")
+                picture = image.convert("RGBA" if "A" in image.getbands() else "RGB")
                 ground = _plain_ground(picture)
                 if not target.is_file():
                     drawn = _dissolved(_fitted(picture, ground, columns, rows), box["side"])
                     with media.written_whole(target) as temporary:
                         drawn.save(temporary, "WEBP", quality=86, method=6)
-            mask = _mask(columns, rows, box["side"])
+            mask = _mask(columns, rows, box["side"], picture.mode == "RGBA")
         except (UnidentifiedImageError, OSError):
             return None
         _known[key] = {
@@ -98,7 +98,7 @@ def dissolve(url: str, box: dict) -> dict | None:
             "columns": columns,
             "rows": rows,
             "spill": _spill(columns),
-            "ground": "" if ground is None else "#{:02x}{:02x}{:02x}".format(*ground),
+            "ground": "" if ground is None else f"#{bytes(ground).hex()}",
         }
     return _known[key]
 
@@ -167,7 +167,10 @@ def _fitted(picture: Image.Image, ground: tuple | None, columns: int, rows: int)
 
 
 def _plain_ground(picture: Image.Image) -> tuple | None:
-    """The colour of the picture's edge when all of it is one colour."""
+    """The colour of the picture's edge when all of it is one colour. A picture with
+    transparency stands on nothing, so its ground is transparent."""
+    if picture.mode == "RGBA":
+        return 0, 0, 0, 0
     small = picture.resize((64, 64), Image.BOX)
     edge = Image.new("L", small.size, 255)
     edge.paste(0, (2, 2, 62, 62))
@@ -183,10 +186,11 @@ def _dissolved(photo: Image.Image, side: str) -> Image.Image:
         photo = ImageOps.mirror(photo)
 
     grey = ImageOps.autocontrast(photo.convert("L").resize((columns, rows), Image.LANCZOS), cutoff=1).load()
+    crumbs = _crumbs(photo, columns, rows).load() if photo.mode == "RGBA" else None
     grain = _grain(columns, rows)
     width = columns + _spill(columns)
 
-    colours = Image.new("RGB", (width, rows))
+    colours = Image.new("RGBA", (width, rows))
     painted = Image.new("1", (width, rows))
     kept = Image.new("1", (width, rows))
     ramp = [_rgb(value) for value in SPILL_RAMP]
@@ -200,16 +204,36 @@ def _dissolved(photo: Image.Image, side: str) -> Image.Image:
             # The spill repeats the picture backwards, so its light carries over the edge.
             mirrored = column if column < columns else 2 * columns - 1 - column
             light = (grey[mirrored, row] / 255) ** 0.62
-            colours.putpixel((column, row), ramp[min(4, int(light * 4 + _threshold(row, column) * 1.2))])
+            lit = ramp[min(4, int(light * 4 + _threshold(row, column) * 1.2))]
+            colours.putpixel((column, row), crumbs[column, row] if crumbs else (*lit, 255))
             painted.putpixel((column, row), 1)
             kept.putpixel((column, row), _lasts(grain, row, column) >= _gone(column / columns))
 
     size = (width * CELL, rows * CELL)
-    out = Image.new("RGB", size)
+    out = Image.new("RGBA", size)
     out.paste(photo, (0, 0))
     out.paste(colours.resize(size, Image.NEAREST), (0, 0), painted.resize(size, Image.NEAREST))
-    out.putalpha(kept.resize(size, Image.NEAREST).convert("L"))
+    out.putalpha(ImageChops.darker(out.getchannel("A"), kept.resize(size, Image.NEAREST).convert("L")))
     return ImageOps.mirror(out) if side == "left" else out
+
+
+def _crumbs(photo: Image.Image, columns: int, rows: int) -> Image.Image:
+    """What a picture with transparency breaks into, one pixel a cell. It keeps its own
+    colours, and cells near its edge drift off it. Repeated backwards, as a solid picture
+    is, its outline would meet its reflection."""
+    cells = photo.resize((columns, rows), Image.NEAREST)
+    spill = _spill(columns)
+    out = Image.new("RGBA", (columns + spill, rows))
+    out.paste(cells, (0, 0))
+
+    noise = random.Random(7)
+    for far in range(spill):
+        for row in range(rows):
+            chance, back, drift = noise.random(), noise.randrange(columns // 6), noise.gauss(0, 0.5 + far * 0.16)
+            if chance < 0.6 * (1 - far / spill) ** 1.6:
+                start = min(max(row + round(drift), 0), rows - 1)
+                out.putpixel((columns + far, row), cells.getpixel((columns - 1 - back, start)))
+    return out
 
 
 # The dissolve as a function of how whole the cover is, from 0 to 1. A cell breaks and
@@ -242,22 +266,24 @@ def _gone(x: float, whole: float = 0) -> float:
     return _smooth(x, 0.84, 1 + SPILL * 0.98 * (1 - whole))
 
 
-def _mask(columns: int, rows: int, side: str) -> str:
-    """The address of the mask for one size of cover, one pixel a cell.
+def _mask(columns: int, rows: int, side: str, clear: bool) -> str:
+    """The address of the mask for one size of cover, one pixel a cell. `clear` is for a
+    picture with transparency, whose still must not show through it.
 
     The frames are stacked from broken to whole. Each has two parts side by side. The
     left one says where the photograph shows, and is as wide as the photograph. The
     right one says where the still shows, and is as wide as the photograph and its
     spill."""
-    target = config.MEDIA_ROOT / MASKS / f"{VERSION}-{side}-{columns}x{rows}.webp"
+    name = f"{VERSION}-{side}-{columns}x{rows}{'-clear' if clear else ''}.webp"
+    target = config.MEDIA_ROOT / MASKS / name
     if not target.is_file():
         target.parent.mkdir(exist_ok=True)
         with media.written_whole(target) as temporary:
-            _frames(columns, rows, side).save(temporary, "WEBP", lossless=True, method=6)
+            _frames(columns, rows, side, clear).save(temporary, "WEBP", lossless=True, method=6)
     return f"{config.MEDIA_URL}/{MASKS}/{target.name}"
 
 
-def _frames(columns: int, rows: int, side: str) -> Image.Image:
+def _frames(columns: int, rows: int, side: str, clear: bool) -> Image.Image:
     grain = _grain(columns, rows)
     width = columns + _spill(columns)
     photo = Image.new("1", (columns, rows * FRAMES))
@@ -277,8 +303,9 @@ def _frames(columns: int, rows: int, side: str) -> Image.Image:
                 photo.putpixel(at, whole_here)
 
                 # The photograph covers the still, but its outer edge can fall inside a
-                # screen pixel. A lit cell under that edge would leave a hairline.
-                if column == columns - 1:
+                # screen pixel. A lit cell under that edge would leave a hairline. A picture
+                # with transparency covers nothing, so there no cell shows both.
+                if clear or column == columns - 1:
                     still.putpixel(at, not whole_here)
 
     if side == "left":

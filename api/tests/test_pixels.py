@@ -139,6 +139,36 @@ def test_a_logo_is_padded_and_a_photograph_is_cropped():
     assert pixels._fitted(framed, (240, 240, 250), 76, 50).getpixel((300, 4)) == (240, 240, 250)
 
 
+@pytest.mark.parametrize(("box", "beside"), [(pixels.ART, "right"), (pixels.POST, "left")])
+def test_a_cover_without_a_background_gets_none(media_root, box, beside):
+    logo = Image.new("RGBA", (960, 700))
+    logo.paste((200, 0, 0, 255), (0, 300, 960, 400))
+    answer = pixels.dissolve(_stored(media_root, logo), box)
+    columns, rows, spill = answer["columns"], answer["rows"], answer["spill"]
+
+    with Image.open(config.MEDIA_ROOT / answer["url"][len(config.MEDIA_URL) + 1 :]) as drawn:
+        cells = drawn.convert("RGBA").resize((columns + spill, rows), Image.NEAREST)
+    edge = 0 if beside == "right" else spill
+    alpha = cells.getchannel("A")
+
+    assert answer["ground"] == "#00000000"
+    assert alpha.crop((edge, 0, edge + columns, rows // 3)).getextrema() == (0, 0), "nothing above the logo"
+    assert alpha.crop((edge, rows // 2, edge + columns, rows // 2 + 1)).getextrema()[1] == 255
+    # WebP is lossy, so the colour comes back within a few steps.
+    seen = [colour for _, colour in cells.getcolors(columns * rows * 2) if colour[3] == 255]
+    assert seen and all(red > 150 and blue < 60 for red, _, blue, _ in seen), "the pixels are the logo's own red"
+
+
+def test_the_still_does_not_show_through_a_cover_without_a_background(media_root):
+    solid = pixels.dissolve(_stored(media_root, _photo((960, 700))), pixels.POST)
+    clear = pixels.dissolve(_stored(media_root, Image.new("RGBA", (480, 350), (200, 0, 0, 90)), 480), pixels.POST)
+
+    assert clear["mask"] != solid["mask"]
+    for photograph, still in _shown(clear):
+        beneath = still.crop((clear["spill"], 0, still.width, still.height)).tobytes()
+        assert all(a != b for a, b in zip(photograph, beneath, strict=True)), "a cell shows one of the two"
+
+
 def test_a_new_avatar_gets_a_map_and_two_stills(media_root):
     answer = pixels.portrait(_stored(media_root, _photo((480, 480)), 480))
 
