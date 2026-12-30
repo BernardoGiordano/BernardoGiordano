@@ -41,8 +41,8 @@
           <dd class="now">{{ profile?.now || t('profile.nowEmpty') }}</dd>
         </div>
         <div *if="profile?.available">
-          <dt>{{ t('profile.status') }}</dt>
-          <dd><span class="dot" aria-hidden="true"></span>{{ profile?.available ?? '' }}</dd>
+          <dt>{{ t('profile.status') }}<span class="dot" aria-hidden="true"></span></dt>
+          <dd>{{ profile?.available ?? '' }}</dd>
         </div>
       </dl>
 

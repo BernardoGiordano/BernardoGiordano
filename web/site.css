@@ -614,7 +614,7 @@ pixel-portrait:state(live) > img {
   border-radius: 50%;
   display: inline-block;
   height: 7px;
-  margin: 0 1.4ch 2px 4px;
+  margin: 0 0 2px 1ch;
   width: 7px;
 }
 
