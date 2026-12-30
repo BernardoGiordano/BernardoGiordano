@@ -312,8 +312,9 @@ def test_an_unauthenticated_write_is_not_followed(followed):
 def test_every_content_router_is_followed():
     """A router added later has to say that its writes change pages. Posts say
     it themselves, after withdrawing a document. An upload shows nowhere until a
-    row refers to it, a visit is caught by the sweep, and a session shows nowhere."""
-    apart = {"posts", "session", "upload", "visits"}
+    row refers to it, a visit is caught by the sweep, and a session or a signup
+    shows nowhere."""
+    apart = {"newsletter", "posts", "session", "upload", "visits"}
     names = {module.name for module in pkgutil.iter_modules(routers.__path__)}
 
     unfollowed = [

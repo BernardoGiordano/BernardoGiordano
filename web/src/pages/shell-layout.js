@@ -51,6 +51,7 @@ export class ShellLayout extends SignalElement {
     profile: signal(null),
     links: signal([]),
     totals: signal(null),
+    newsletter: signal(false),
   };
 
   onMount() {
@@ -112,6 +113,10 @@ export class ShellLayout extends SignalElement {
 
   get profile() {
     return this.site.profile;
+  }
+
+  get hasNewsletter() {
+    return this.site.newsletter.value;
   }
 
   switchTheme() {

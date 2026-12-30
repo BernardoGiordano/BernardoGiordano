@@ -38,7 +38,7 @@ function tick() {
 }
 
 describe('ContentService', () => {
-  it('fills the three signals and resolves to them', async () => {
+  it('fills its signals and resolves to them', async () => {
     const { calls, client } = fakeClient();
     const service = new ContentService(client);
 
@@ -50,6 +50,7 @@ describe('ContentService', () => {
     assert.equal(service.profile.value?.name, 'shell');
     assert.equal(service.links.value.length, 1);
     assert.equal(service.totals.value?.downloads, 2);
+    assert.equal(service.newsletter.value, false, 'a backend that does not say has no newsletter');
   });
 
   it('asks again on every call', async () => {

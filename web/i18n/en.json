@@ -2,6 +2,7 @@
   "site": {
     "builtWith": "built with srl",
     "feed": "rss",
+    "privacy": "privacy",
     "signIn": "Sign in",
     "signOut": "Sign out",
     "edit": "Edit",
@@ -128,6 +129,18 @@
     "count": "{shown} of {total}",
     "imageViewer": "Image, full screen",
     "footnoteBack": "Back to reference {number}"
+  },
+  "newsletter": {
+    "title": "New posts by email",
+    "lead": "I write when there is something new to read. Unsubscribe whenever you like.",
+    "privacy": "What happens to your address",
+    "email": "Email address",
+    "submit": "Sign up",
+    "submitting": "Signing up",
+    "sent": "If that address is not on the list yet, a confirmation email is on its way. Open the link in it to finish.",
+    "invalid": "That address does not look right. Check it and try again.",
+    "tooMany": "Too many signups from this connection. Try again in an hour.",
+    "failed": "The signup did not go through. Try again later."
   },
   "login": {
     "title": "Sign in",

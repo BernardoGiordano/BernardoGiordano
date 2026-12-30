@@ -65,6 +65,14 @@ VISIT_WINDOW_HOURS = int(os.environ.get("VISIT_WINDOW_HOURS", "6"))
 # deploy and nothing else.
 VISIT_SALT = os.environ.get("VISIT_SALT") or secrets.token_hex(32)
 
+# Buttondown holds the newsletter's list and sends its mail. Without a key the site
+# shows no signup form and no link to the privacy notice.
+BUTTONDOWN_API_KEY = os.environ.get("BUTTONDOWN_API_KEY", "")
+
+# How many signups one address may send per window.
+NEWSLETTER_MAX_SIGNUPS = int(os.environ.get("NEWSLETTER_MAX_SIGNUPS", "5"))
+NEWSLETTER_WINDOW_MINUTES = int(os.environ.get("NEWSLETTER_WINDOW_MINUTES", "60"))
+
 UPLOAD_MAX_BYTES = int(os.environ.get("UPLOAD_MAX_BYTES", str(20 * 1024 * 1024)))
 # The ladder every upload is re-encoded down. 240 is here because the smallest
 # box the site renders a picture in is the 60px avatar on a phone, and 480 --

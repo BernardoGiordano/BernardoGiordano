@@ -76,6 +76,35 @@ server {
 
     client_max_body_size 24m;
 
+    # ── The visitor's address ─────────────────────────────────────────────────
+    # Cloudflare forwards every request, so $remote_addr is Cloudflare's until these
+    # lines put the visitor's back. The login limit, the signup limit and the view
+    # counter all go by it. The ranges are https://www.cloudflare.com/ips/. Only they
+    # may name an address, because anybody else could send the header too.
+    set_real_ip_from 173.245.48.0/20;
+    set_real_ip_from 103.21.244.0/22;
+    set_real_ip_from 103.22.200.0/22;
+    set_real_ip_from 103.31.4.0/22;
+    set_real_ip_from 141.101.64.0/18;
+    set_real_ip_from 108.162.192.0/18;
+    set_real_ip_from 190.93.240.0/20;
+    set_real_ip_from 188.114.96.0/20;
+    set_real_ip_from 197.234.240.0/22;
+    set_real_ip_from 198.41.128.0/17;
+    set_real_ip_from 162.158.0.0/15;
+    set_real_ip_from 104.16.0.0/13;
+    set_real_ip_from 104.24.0.0/14;
+    set_real_ip_from 172.64.0.0/13;
+    set_real_ip_from 131.0.72.0/22;
+    set_real_ip_from 2400:cb00::/32;
+    set_real_ip_from 2606:4700::/32;
+    set_real_ip_from 2803:f800::/32;
+    set_real_ip_from 2405:b500::/32;
+    set_real_ip_from 2405:8100::/32;
+    set_real_ip_from 2a06:98c0::/29;
+    set_real_ip_from 2c0f:f248::/32;
+    real_ip_header CF-Connecting-IP;
+
     # ── The edge's response headers ───────────────────────────────────────────
     # Repeated in every location that sets a header of its own. See the top.
     add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;

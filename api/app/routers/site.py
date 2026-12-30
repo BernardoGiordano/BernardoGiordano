@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException
 
-from .. import db, media, packages, pixels, snapshots
+from .. import config, db, media, packages, pixels, snapshots
 from ..auth import require_writer
 from ..models import LinkBody, LinkPatch, ProfilePatch, Reorder, link_json, profile_json, totals_json
 
@@ -33,7 +33,8 @@ def site():
     rendered apart, so they are never fetched apart.
 
     The totals ride along, so that no page adds up a list to print them. The project
-    list is a curation, and the numbers are the whole of the work."""
+    list is a curation, and the numbers are the whole of the work. `newsletter` says
+    whether there is a list to sign up to."""
     with db.connect() as connection:
         profile = _profile(connection)
         links = db.rows(connection, "SELECT * FROM links ORDER BY position, id")
@@ -41,6 +42,7 @@ def site():
             "profile": _profile_json(connection, profile),
             "links": [link_json(row) for row in links],
             "totals": totals_json(packages.site_totals(connection)),
+            "newsletter": config.BUTTONDOWN_API_KEY != "",
         }
 
 

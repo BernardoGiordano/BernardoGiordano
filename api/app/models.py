@@ -398,3 +398,9 @@ class Reorder(BaseModel):
 class VisitBody(BaseModel):
     scope: str = Field(pattern=r"^(?:tab|post)$")
     ref: str = Field(max_length=200, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+
+
+class NewsletterBody(BaseModel):
+    """The pattern and the length are Buttondown's own."""
+
+    email: str = Field(max_length=254, pattern=r"^[a-zA-Z0-9.'_%+\-!]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,}$")

@@ -7,15 +7,25 @@ import { token, signal } from '@srljs/core';
 /** @type {import('@core/foundation/types.js').InjectionToken<ContentService>} */
 export const CONTENT = token('ContentService');
 
-/** @typedef {{ profile: Profile | null, links: readonly SiteLink[], totals: SiteTotals | null }} Site */
+/**
+ * What /site answers. `newsletter` says whether there is a list to sign up to.
+ *
+ * @typedef {{
+ *   profile: Profile | null,
+ *   links: readonly SiteLink[],
+ *   totals: SiteTotals | null,
+ *   newsletter?: boolean,
+ * }} Site
+ */
 
 /**
- * The shell's three signals, as the shell's route resolves them.
+ * The shell's signals, as the shell's route resolves them.
  *
  * @typedef {{
  *   profile: ReadonlySignal<Profile | null>,
  *   links: ReadonlySignal<readonly SiteLink[]>,
  *   totals: ReadonlySignal<SiteTotals | null>,
+ *   newsletter: ReadonlySignal<boolean>,
  * }} SiteSignals
  */
 
@@ -35,8 +45,10 @@ export class ContentService {
   /** @type {import('@preact/signals-core').Signal<SiteTotals | null>} */
   totals = signal(null);
 
+  newsletter = signal(false);
+
   /** @type {SiteSignals} */
-  site = { profile: this.profile, links: this.links, totals: this.totals };
+  site = { profile: this.profile, links: this.links, totals: this.totals, newsletter: this.newsletter };
 
   /** @param {ApiClient} client */
   constructor(client) {
@@ -44,7 +56,7 @@ export class ContentService {
   }
 
   /**
-   * Read /site into the three signals. Every call asks again, because /site
+   * Read /site into the signals. Every call asks again, because /site
    * answers differently for a session that can edit and the shell is entered
    * again after a sign-in.
    *
@@ -62,6 +74,7 @@ export class ContentService {
     this.profile.value = body.profile;
     this.links.value = body.links;
     this.totals.value = body.totals;
+    this.newsletter.value = body.newsletter ?? false;
     return this.site;
   }
 

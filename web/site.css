@@ -1034,6 +1034,34 @@ pixel-cover {
   font-weight: 700;
 }
 
+/* ── The newsletter ───────────────────────────────────────────────────────*/
+
+newsletter-form {
+  display: block;
+}
+
+.newsletter {
+  max-width: 68ch;
+}
+
+.newsletter-privacy {
+  color: var(--site-accent-ink);
+  text-decoration: underline;
+  text-decoration-thickness: 1px;
+  text-underline-offset: 4px;
+}
+
+.newsletter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 2ch;
+  padding-block: 14px 8px;
+}
+
+.newsletter-row > label {
+  flex: 1 1 26ch;
+}
+
 /* ── A post ───────────────────────────────────────────────────────────────
    One measure of 80 cells, centred. */
 

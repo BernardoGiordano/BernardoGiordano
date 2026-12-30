@@ -4,6 +4,7 @@ import { assert, mount, settled, unmountAll } from '@srljs/core/testing/harness.
 import { registerAppTemplateGlobals } from '../src/template-globals.js';
 import { BlogPage } from '../src/pages/blog-page.js';
 import { BLOG } from '../src/services/blog-service.js';
+import { CONTENT } from '../src/services/content-service.js';
 import { EDIT_MODE } from '../src/services/edit-mode.js';
 
 /** @import { PostList, PostSummary } from '../src/services/types.js' */
@@ -35,6 +36,9 @@ describe('blog-page', () => {
     reads = [];
     provide(EDIT_MODE, () => /** @type {import('../src/services/edit-mode.js').EditMode} */ (
       /** @type {unknown} */ ({ isOn: signal(false) })
+    ));
+    provide(CONTENT, () => /** @type {import('../src/services/content-service.js').ContentService} */ (
+      /** @type {unknown} */ ({ newsletter: signal(false) })
     ));
     provide(BLOG, () => /** @type {import('../src/services/blog-service.js').BlogService} */ (
       /** @type {unknown} */ ({

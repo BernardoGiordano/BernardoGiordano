@@ -8,7 +8,7 @@ real MySQL, because both are decided by a primary key.
 
 import pytest
 
-from app import db
+from app import config, db, main
 
 
 TEST_SLUG = "pytest-visits-post"
@@ -95,3 +95,22 @@ def test_the_count_reaches_the_post_list(client, post):
     counted = next(row for row in rows if row["slug"] == post)
 
     assert counted["views"] == 1
+
+
+def test_the_sweep_deletes_the_digests_the_privacy_notice_says_are_gone():
+    """The notice promises a day. Nothing else on the server deletes them."""
+    marks = {"0" * 63 + "1": config.VISIT_WINDOW_HOURS * 2 + 1, "0" * 63 + "2": 0}
+    with db.connect() as connection:
+        for mark, hours in marks.items():
+            db.execute(
+                connection,
+                "INSERT INTO visit_marks (mark, created_at) VALUES (%s, UTC_TIMESTAMP() - INTERVAL %s HOUR)",
+                (mark, hours),
+            )
+
+    main._purge()
+
+    with db.connect() as connection:
+        left = db.rows(connection, "SELECT mark FROM visit_marks WHERE mark LIKE %s", ("0" * 60 + "%",))
+        db.execute(connection, "DELETE FROM visit_marks WHERE mark LIKE %s", ("0" * 60 + "%",))
+    assert [row["mark"] for row in left] == ["0" * 63 + "2"]

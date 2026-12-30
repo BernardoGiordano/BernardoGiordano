@@ -67,6 +67,7 @@
         <site-links></site-links>
       </nav>
       <div class="foot-end">
+        <a *if="hasNewsletter" href="/privacy">{{ t('site.privacy') }}</a>
         <a href="/feed.xml" data-router-ignore>{{ t('site.feed') }}</a>
         <a href="https://github.com/BernardoGiordano/srl" target="_blank" rel="noopener noreferrer">
           {{ t('site.builtWith') }}

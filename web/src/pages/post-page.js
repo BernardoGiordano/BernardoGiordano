@@ -13,6 +13,7 @@ import { BLOG } from '../services/blog-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
 import { VISITS } from '../services/visits-service.js';
 import { EditOutlet } from '../components/edit-outlet.js';
+import { NewsletterForm } from '../components/newsletter-form.js';
 import { printPage } from '../entrance.js';
 import { failureKey } from '../forms.js';
 import { tagPath } from '../routes.js';
@@ -135,5 +136,5 @@ await defineComponent({
   tag: 'post-page',
   element: PostPage,
   module: import.meta.url,
-  uses: [EditOutlet],
+  uses: [EditOutlet, NewsletterForm],
 });

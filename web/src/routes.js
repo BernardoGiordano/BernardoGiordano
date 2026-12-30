@@ -117,6 +117,11 @@ export function createRoutes() {
           head: postHead,
           canDeactivate: ({ element }) => mayLeave(element),
         },
+        {
+          path: 'privacy',
+          load: () => import('./pages/privacy-page.js').then((m) => m.PrivacyPage),
+          head: sectionHead('Privacy'),
+        },
         { path: '*', component: NotFoundPage },
       ],
     },

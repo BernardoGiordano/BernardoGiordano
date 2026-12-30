@@ -6,8 +6,8 @@ from fastapi import FastAPI, Request
 from fastapi.responses import FileResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 
-from . import config, db, packages, seo, snapshots
-from .routers import art, cv, posts, projects, session, site, upload, visits
+from . import auth, config, db, packages, seo, snapshots
+from .routers import art, cv, newsletter, posts, projects, session, site, upload, visits
 
 log = logging.getLogger("santella")
 
@@ -38,6 +38,14 @@ def _warm_the_pool():
         log.exception("could not open the connection pool at startup")
 
 
+def _purge():
+    """Delete what the privacy notice says is not kept: old sign-in attempts, ended
+    sessions and the visitor digests."""
+    with db.connect() as connection:
+        auth.purge_expired(connection)
+        visits.purge(connection)
+
+
 async def _poll_forever():
     """GitHub and registry stats, in this process rather than in cron: one
     deployment unit, and every half of `refresh_everything` already refuses to
@@ -53,6 +61,10 @@ async def _poll_forever():
                 log.info("stats refreshed: %s", result)
         except Exception:
             log.exception("stats refresh failed")
+        try:
+            await asyncio.to_thread(_purge)
+        except Exception:
+            log.exception("purge failed")
         # Whether or not a count moved: view counts and relative dates may have.
         snapshots.changed()
         await asyncio.sleep(config.GITHUB_REFRESH_HOURS * 3600)
@@ -68,6 +80,7 @@ app.include_router(cv.router)
 app.include_router(posts.router)
 app.include_router(upload.router)
 app.include_router(visits.router)
+app.include_router(newsletter.router)
 
 
 @app.middleware("http")

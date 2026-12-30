@@ -151,6 +151,10 @@ describe('page heads', () => {
     assert.equal(meta(head, 'twitter:card'), 'summary_large_image');
   });
 
+  it('title the privacy notice with its name', () => {
+    assert.equal(headOf('privacy', '/privacy').title, 'Privacy — Bernardo');
+  });
+
   it('title any other page with the site', () => {
     assert.equal(headOf('', '/nowhere').title, 'Bernardo');
   });

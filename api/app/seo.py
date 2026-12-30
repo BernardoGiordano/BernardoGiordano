@@ -153,7 +153,10 @@ def routes() -> list[tuple[str, datetime | None]]:
             connection,
             "SELECT slug, updated_at FROM posts WHERE draft = 0 ORDER BY published_on DESC",
         )
-    sections = [(path, None) for path in ("/projects", "/art", "/cv", "/blog")]
+    paths = ["/projects", "/art", "/cv", "/blog"]
+    if config.BUTTONDOWN_API_KEY != "":
+        paths.append("/privacy")
+    sections = [(path, None) for path in paths]
     return sections + [(f"/blog/{row['slug']}", row["updated_at"]) for row in posts]
 
 
