@@ -20,6 +20,7 @@ import { CONTENT, ContentService } from './services/content-service.js';
 import { CV, CvService } from './services/cv-service.js';
 import { EDIT_MODE, EditMode } from './services/edit-mode.js';
 import { KEYBOARD, Keyboard } from './services/keyboard.js';
+import { LANGUAGE, Language } from './services/language.js';
 import { MEDIA, MediaService } from './services/media-service.js';
 import { PROJECTS, ProjectsService } from './services/projects-service.js';
 import { VISITS, VisitsService } from './services/visits-service.js';
@@ -65,6 +66,7 @@ await startApplication({
     provide(MEDIA, () => new MediaService(inject(AUTH_SESSION)));
     provide(EDIT_MODE, () => new EditMode(inject(AUTH_SESSION)));
     provide(KEYBOARD, () => new Keyboard());
+    provide(LANGUAGE, () => new Language());
   },
 
   /* Before the first route resolves, so a reload on /blog/<slug> does not paint

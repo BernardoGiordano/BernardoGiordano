@@ -6,7 +6,7 @@
   <edit-outlet
     *if="editing"
     class="edit-open"
-    [.view]="{ editor: 'PostEditor', record: post }"
+    [.view]="editorView"
     (saved)="saved($event)"
     (cancelled)="close()"
   ></edit-outlet>
@@ -20,16 +20,36 @@
         <span>{{ post?.publishedOn | shortDate }}</span>
         <span *if="post?.readingMinutes">{{ t('blog.readingTime', { count: post?.readingMinutes ?? 0 }) }}</span>
         <span *if="post?.views">{{ t('blog.views', { count: post?.views ?? 0 }) }}</span>
-        <span *if="post?.draft" class="draft">{{ t('blog.draft') }}</span>
+        <span *if="isDraft" class="draft">{{ t('blog.draft') }}</span>
+        <!-- Keyed by its place, so the link pressed is the link that leads back, and keeps the focus. -->
+        <a
+          *for="version of otherVersions; key: $index"
+          class="swap"
+          [href]="versionHref(version)"
+          [hreflang]="version.language"
+          [lang]="version.language"
+          (click)="swap($event, version)"
+          (auxclick)="swap($event, version)"
+          >{{ versionLabel(version) }}</a
+        >
       </p>
 
-      <edit-outlet
-        *if="canEdit"
-        class="edit-tools mt-3"
-        [.view]="{ editor: 'RowTools', canMove: false, busy: busy }"
-        (edit)="open()"
-        (remove)="discard()"
-      ></edit-outlet>
+      <div *if="canEdit" class="edit-tools mt-3">
+        <edit-outlet
+          [.view]="{ editor: 'RowTools', canMove: false, busy: busy, question: deleteQuestion }"
+          (edit)="open()"
+          (remove)="discard()"
+        ></edit-outlet>
+        <button
+          *for="language of missingLanguages; key: language"
+          type="button"
+          class="btn"
+          data-opener
+          (click)="addVersion(language)"
+        >
+          + {{ t('blog.addVersion.' + language) }}
+        </button>
+      </div>
     </div>
 
     <p *if="errorMessage" class="edit-error" role="alert">{{ errorMessage }}</p>

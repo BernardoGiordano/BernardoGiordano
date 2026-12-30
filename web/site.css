@@ -245,7 +245,7 @@ html {
   color: var(--site-accent-ink);
 }
 
-.word[aria-pressed='true'] {
+.word:is([aria-pressed='true'], [aria-current='true']) {
   color: var(--site-accent-ink);
   font-weight: 700;
 }
@@ -253,6 +253,17 @@ html {
 .word:disabled {
   cursor: default;
   opacity: 0.5;
+}
+
+/* The languages of the post on screen, a cell apart. Half a cell on each side is part of
+   the link, so that a finger finds a word of two letters. */
+.languages {
+  display: flex;
+  margin-inline: -0.5ch;
+}
+
+.languages a {
+  padding: 2px 0.5ch;
 }
 
 /* The moon or the sun, on a grid of 12 cells of 2px. */
@@ -381,6 +392,15 @@ html {
 
 .draft {
   color: var(--site-star);
+}
+
+/* The same post in another language. */
+.swap {
+  color: var(--site-accent-ink);
+}
+
+.swap:hover {
+  color: var(--site-ink-strong);
 }
 
 .mark {

@@ -45,16 +45,33 @@ def _mark(request: Request, scope: str, ref: str) -> str:
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
-def _views(connection, scope: str, ref: str) -> int:
-    row = db.one(connection, "SELECT views FROM visits WHERE scope = %s AND ref = %s", (scope, ref))
-    return int(row["views"]) if row else 0
-
-
-def _exists(connection, scope: str, ref: str) -> bool:
+def _refs(connection, scope: str, ref: str) -> list[str]:
+    """The counters that add up to what `ref` names, or none for a ref nothing on the
+    site is called. A post has one per language, the original's first, and the reader
+    is told their sum."""
     if scope == "tab":
-        return ref in TABS
-    row = db.one(connection, "SELECT id FROM posts WHERE slug = %s AND draft = 0", (ref,))
-    return row is not None
+        return [ref] if ref in TABS else []
+    post = db.one(
+        connection,
+        """SELECT p.id, p.slug FROM posts p
+           LEFT JOIN post_translations t ON t.post_id = p.id AND t.slug = %s AND t.draft = 0
+           WHERE p.draft = 0 AND (p.slug = %s OR t.slug IS NOT NULL)""",
+        (ref, ref),
+    )
+    if post is None:
+        return []
+    translations = db.rows(connection, "SELECT slug FROM post_translations WHERE post_id = %s", (post["id"],))
+    return [post["slug"], *(row["slug"] for row in translations)]
+
+
+def _views(connection, scope: str, refs: list[str]) -> int:
+    marks = ", ".join(["%s"] * len(refs))
+    row = db.one(
+        connection,
+        f"SELECT COALESCE(SUM(views), 0) AS views FROM visits WHERE scope = %s AND ref IN ({marks})",
+        (scope, *refs),
+    )
+    return int(row["views"])
 
 
 @router.post("")
@@ -65,22 +82,24 @@ def record(body: VisitBody, request: Request):
     stands, because a visitor has nothing to do about any of them: a crawler, the
     one person who can sign in — whose own reading would otherwise be most of the
     numbers on a site this size — and a reader already counted for this thing
-    inside the window."""
+    inside the window. A post is one thing in all its languages, so a reader who
+    swaps from one to the other is still one view."""
     scope, ref = body.scope, body.ref
 
     with db.connect() as connection:
-        if not _exists(connection, scope, ref):
+        refs = _refs(connection, scope, ref)
+        if not refs:
             raise HTTPException(status_code=404, detail="no_such_target")
 
         if _looks_like_a_robot(request) or auth.current(connection, request) is not None:
-            return {"views": _views(connection, scope, ref)}
+            return {"views": _views(connection, scope, refs)}
 
         # INSERT IGNORE rather than a SELECT first: the primary key is the
         # decision, so two requests racing for the same mark cannot both win it.
         # The row count is the answer to who did, which is why this is a cursor
         # rather than db.execute — that one returns the insert id.
         with connection.cursor() as cursor:
-            cursor.execute("INSERT IGNORE INTO visit_marks (mark) VALUES (%s)", (_mark(request, scope, ref),))
+            cursor.execute("INSERT IGNORE INTO visit_marks (mark) VALUES (%s)", (_mark(request, scope, refs[0]),))
             counted = cursor.rowcount == 1
 
         if counted:
@@ -91,7 +110,7 @@ def record(body: VisitBody, request: Request):
                 (scope, ref),
             )
 
-        return {"views": _views(connection, scope, ref)}
+        return {"views": _views(connection, scope, refs)}
 
 
 @router.get("")

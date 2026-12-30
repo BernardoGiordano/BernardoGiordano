@@ -1,7 +1,7 @@
 import { token, ApiError } from '@srljs/core';
 
 /** @import { ApiClient } from '@srljs/core' */
-/** @import { Post, PostList } from './types.js' */
+/** @import { Post, PostList, PostTranslation } from './types.js' */
 
 /** @type {import('@core/foundation/types.js').InjectionToken<BlogService>} */
 export const BLOG = token('BlogService');
@@ -75,19 +75,62 @@ export class BlogService {
   async save(id, patch) {
     /** @type {Post} */
     const saved = await this.#client.put(`/posts/${String(id)}`, patch);
-    // An edit may have moved the slug, and the entry under the old one would
-    // otherwise serve a post that no longer lives at that address.
-    for (const [slug, cached] of this.#posts) if (cached.id === id) this.#posts.delete(slug);
-    this.#posts.set(saved.slug, saved);
+    this.#replace(saved);
+    return saved;
+  }
+
+  /** @param {number} id */
+  async remove(id) {
+    await this.#client.delete(`/posts/${String(id)}`);
+    this.#forget(id);
+  }
+
+  /**
+   * @param {number} id
+   * @param {string} language one the post is not in yet
+   * @param {PostTranslation} translation
+   */
+  async createTranslation(id, language, translation) {
+    /** @type {Post} */
+    const created = await this.#client.post(`/posts/${String(id)}/translations/${language}`, translation);
+    this.#replace(created);
+    return created;
+  }
+
+  /**
+   * @param {number} id
+   * @param {string} language
+   * @param {PostTranslation} translation
+   */
+  async saveTranslation(id, language, translation) {
+    /** @type {Post} */
+    const saved = await this.#client.put(`/posts/${String(id)}/translations/${language}`, translation);
+    this.#replace(saved);
     return saved;
   }
 
   /**
    * @param {number} id
-   * @param {string} slug
+   * @param {string} language
    */
-  async remove(id, slug) {
-    await this.#client.delete(`/posts/${String(id)}`);
-    this.#posts.delete(slug);
+  async removeTranslation(id, language) {
+    await this.#client.delete(`/posts/${String(id)}/translations/${language}`);
+    this.#forget(id);
+  }
+
+  /** @param {Post} saved */
+  #replace(saved) {
+    this.#forget(saved.id);
+    this.#posts.set(saved.slug, saved);
+  }
+
+  /**
+   * Drop a post in every language. A write may have moved a slug, and each version
+   * carries the cover, the date and the list of the others.
+   *
+   * @param {number} id
+   */
+  #forget(id) {
+    for (const [slug, cached] of this.#posts) if (cached.id === id) this.#posts.delete(slug);
   }
 }

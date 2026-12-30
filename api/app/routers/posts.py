@@ -1,10 +1,11 @@
 import re
+from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, HTTPException, Path, Query, Request, Response
 
 from .. import auth, db, media, pixels, snapshots
 from ..auth import require_writer
-from ..models import PostBody, PostPatch, post_json
+from ..models import PostBody, PostPatch, TranslationBody, post_json, version_json
 
 router = APIRouter(prefix="/api/posts", tags=["posts"])
 
@@ -24,6 +25,15 @@ COLUMNS = {
 
 WORDS_PER_MINUTE = 220
 
+LANGUAGE = r"^[a-z]{2,3}(?:-[a-zA-Z0-9]{2,4})?$"
+
+# A post's views are the sum over its languages. Each language has a counter of its
+# own, keyed by its slug.
+VIEWS = """(SELECT COALESCE(SUM(v.views), 0) FROM visits v
+             WHERE v.scope = 'post'
+               AND (v.ref = p.slug
+                    OR v.ref IN (SELECT s.slug FROM post_translations s WHERE s.post_id = p.id)))"""
+
 
 def reading_minutes(body: str) -> int:
     return max(1, round(len(re.findall(r"\w+", body, flags=re.UNICODE)) / WORDS_PER_MINUTE))
@@ -39,21 +49,58 @@ def _tags_for(connection, post_ids):
     return grouped
 
 
-def _signed_in(connection, request: Request) -> bool:
+def _versions_for(connection, posts, include_drafts: bool):
+    """Every language each post can be read in, by post id, the original first. A
+    translation of a draft is a draft too, whatever its own flag says."""
+    versions = {post["id"]: [version_json(post, bool(post["draft"]))] for post in posts}
+    if not versions:
+        return versions
+    drafts = {post["id"]: bool(post["draft"]) for post in posts}
+    marks = ", ".join(["%s"] * len(versions))
+    for row in db.rows(
+        connection,
+        f"""SELECT post_id, language, slug, title, summary, draft, reading_minutes
+            FROM post_translations WHERE post_id IN ({marks}) ORDER BY language""",
+        tuple(versions),
+    ):
+        draft = drafts[row["post_id"]] or bool(row["draft"])
+        if include_drafts or not draft:
+            versions[row["post_id"]].append(version_json(row, draft))
+    return versions
+
+
+def _slug_taken(connection, slug: str, post_id: int = 0, language: str = "") -> bool:
+    """Whether another post or translation answers at `slug`. The version being
+    written is named by its post and, for a translation, its language."""
+    post = db.one(connection, "SELECT id FROM posts WHERE slug = %s", (slug,))
+    if post is not None and (post["id"] != post_id or language != ""):
+        return True
+    translation = db.one(connection, "SELECT post_id, language FROM post_translations WHERE slug = %s", (slug,))
+    return translation is not None and (translation["post_id"], translation["language"]) != (post_id, language)
+
+
+def _signed_in(connection, request: Request, response: Response) -> bool:
     """Drafts are visible only to the owner. Checked without a dependency because
-    the list endpoint is public and a dependency raising 401 would close it."""
-    return auth.current(connection, request) is not None
+    the list endpoint is public and a dependency raising 401 would close it.
+
+    The owner's answer is not cached, unlike a reader's. A write to one language
+    changes what every other one says about it, and the owner looks right after."""
+    signed_in = auth.current(connection, request) is not None
+    if signed_in:
+        response.headers["Cache-Control"] = "no-store"
+    return signed_in
 
 
 @router.get("")
 def list_posts(
     request: Request,
+    response: Response,
     tag: str | None = None,
     limit: int = Query(default=12, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
 ):
     with db.connect() as connection:
-        include_drafts = _signed_in(connection, request)
+        include_drafts = _signed_in(connection, request, response)
         where = ["1 = 1"] if include_drafts else ["p.draft = 0"]
         params = []
 
@@ -69,13 +116,13 @@ def list_posts(
         # same address keeps the count that address earned.
         rows = db.rows(
             connection,
-            f"""SELECT p.*, COALESCE(v.views, 0) AS views FROM posts p
-                LEFT JOIN visits v ON v.scope = 'post' AND v.ref = p.slug
+            f"""SELECT p.*, {VIEWS} AS views FROM posts p
                 WHERE {clause}
                 ORDER BY p.published_on DESC, p.id DESC LIMIT %s OFFSET %s""",
             (*params, limit, offset),
         )
         grouped = _tags_for(connection, [row["id"] for row in rows])
+        versions = _versions_for(connection, rows, include_drafts)
         covers = media.srcsets(connection, [row["cover_url"] for row in rows])
 
         visible = "" if include_drafts else "WHERE p.draft = 0"
@@ -90,6 +137,7 @@ def list_posts(
                 post_json(
                     row,
                     grouped.get(row["id"], []),
+                    versions[row["id"]],
                     include_body=False,
                     srcset=covers.get(row["cover_url"], ""),
                     pixels=pixels.dissolve(row["cover_url"], pixels.POST),
@@ -102,27 +150,46 @@ def list_posts(
 
 
 @router.get("/{slug}")
-def read_post(slug: str, request: Request):
+def read_post(slug: str, request: Request, response: Response):
+    """The post in the language `slug` names."""
     with db.connect() as connection:
-        row = db.one(
+        named = db.one(
             connection,
-            """SELECT p.*, COALESCE(v.views, 0) AS views FROM posts p
-               LEFT JOIN visits v ON v.scope = 'post' AND v.ref = p.slug
-               WHERE p.slug = %s""",
-            (slug,),
+            """SELECT id AS post_id, NULL AS language FROM posts WHERE slug = %s
+               UNION ALL SELECT post_id, language FROM post_translations WHERE slug = %s""",
+            (slug, slug),
         )
-        if row is None or (row["draft"] and not _signed_in(connection, request)):
+        signed_in = _signed_in(connection, request, response)
+        post = None if named is None else _read(connection, named["post_id"], named["language"], signed_in)
+        if post is None:
             raise HTTPException(status_code=404, detail="no_such_post")
-        tags = _tags_for(connection, [row["id"]]).get(row["id"], [])
-        return _post_json(connection, row, tags)
+        return post
 
 
-def _post_json(connection, row, tags):
-    """One whole post. A link preview reads its cover from the head."""
+def _read(connection, post_id: int, language: str | None = None, include_drafts: bool = True) -> dict | None:
+    """One whole post, in the language it was written in or in the translation
+    `language` names. None when there is no such version, or it is a draft and
+    drafts were not asked for. A link preview reads its cover from the head."""
+    row = db.one(connection, f"SELECT p.*, {VIEWS} AS views FROM posts p WHERE p.id = %s", (post_id,))
+    if row is None or (row["draft"] and not include_drafts):
+        return None
+    versions = _versions_for(connection, [row], include_drafts)[post_id]
+    if language is not None:
+        translation = db.one(
+            connection,
+            """SELECT language, slug, title, summary, body, draft, reading_minutes
+               FROM post_translations WHERE post_id = %s AND language = %s""",
+            (post_id, language),
+        )
+        if translation is None or (translation["draft"] and not include_drafts):
+            return None
+        row = {**row, **translation}
+
     cover = row["cover_url"] or ""
     return post_json(
         row,
-        tags,
+        _tags_for(connection, [post_id]).get(post_id, []),
+        versions,
         include_body=True,
         srcset=media.srcset(connection, cover),
         share=media.shareable(cover),
@@ -148,7 +215,7 @@ def _after_write() -> None:
 @router.post("", status_code=201)
 def create_post(body: PostBody, request: Request, _=Depends(require_writer)):
     with db.connect() as connection:
-        if db.one(connection, "SELECT id FROM posts WHERE slug = %s", (body.slug,)) is not None:
+        if _slug_taken(connection, body.slug):
             raise HTTPException(status_code=409, detail="slug_taken")
         post_id = db.execute(
             connection,
@@ -160,8 +227,7 @@ def create_post(body: PostBody, request: Request, _=Depends(require_writer)):
             ),
         )
         _write_tags(connection, post_id, body.tags)
-        row = db.one(connection, "SELECT * FROM posts WHERE id = %s", (post_id,))
-        answer = _post_json(connection, row, sorted({t.strip().lower() for t in body.tags if t.strip()}))
+        answer = _read(connection, post_id)
 
     _after_write()
     return answer
@@ -174,10 +240,11 @@ def update_post(post_id: int, patch: PostPatch, _=Depends(require_writer)):
         if db.one(connection, "SELECT id FROM posts WHERE id = %s", (post_id,)) is None:
             raise HTTPException(status_code=404, detail="no_such_post")
 
-        if "slug" in fields:
-            clash = db.one(connection, "SELECT id FROM posts WHERE slug = %s AND id <> %s", (fields["slug"], post_id))
-            if clash is not None:
-                raise HTTPException(status_code=409, detail="slug_taken")
+        if "slug" in fields and _slug_taken(connection, fields["slug"], post_id):
+            raise HTTPException(status_code=409, detail="slug_taken")
+
+        if "language" in fields and _translated(connection, post_id, fields["language"]):
+            raise HTTPException(status_code=409, detail="language_taken")
 
         if "body" in fields:
             fields["readingMinutes"] = reading_minutes(fields["body"])
@@ -189,9 +256,7 @@ def update_post(post_id: int, patch: PostPatch, _=Depends(require_writer)):
         if patch.tags is not None:
             _write_tags(connection, post_id, patch.tags)
 
-        row = db.one(connection, "SELECT * FROM posts WHERE id = %s", (post_id,))
-        tags = _tags_for(connection, [post_id]).get(post_id, [])
-        answer = _post_json(connection, row, tags)
+        answer = _read(connection, post_id)
 
     _after_write()
     return answer
@@ -201,5 +266,85 @@ def update_post(post_id: int, patch: PostPatch, _=Depends(require_writer)):
 def delete_post(post_id: int, _=Depends(require_writer)):
     with db.connect() as connection:
         db.execute(connection, "DELETE FROM posts WHERE id = %s", (post_id,))
+
+    _after_write()
+
+
+def _translated(connection, post_id: int, language: str) -> bool:
+    return (
+        db.one(
+            connection,
+            "SELECT post_id FROM post_translations WHERE post_id = %s AND language = %s",
+            (post_id, language),
+        )
+        is not None
+    )
+
+
+TranslationLanguage = Annotated[str, Path(max_length=8, pattern=LANGUAGE)]
+
+
+@router.post("/{post_id}/translations/{language}", status_code=201)
+def create_translation(
+    post_id: int, language: TranslationLanguage, body: TranslationBody, _=Depends(require_writer)
+):
+    """Refuses a language the post already has, so a page that was opened before a
+    translation was written cannot write over it."""
+    with db.connect() as connection:
+        post = db.one(connection, "SELECT language FROM posts WHERE id = %s", (post_id,))
+        if post is None:
+            raise HTTPException(status_code=404, detail="no_such_post")
+        if post["language"] == language or _translated(connection, post_id, language):
+            raise HTTPException(status_code=409, detail="language_taken")
+        if _slug_taken(connection, body.slug):
+            raise HTTPException(status_code=409, detail="slug_taken")
+
+        db.execute(
+            connection,
+            """INSERT INTO post_translations (slug, title, summary, body, draft, reading_minutes, post_id, language)
+               VALUES (%s, %s, %s, %s, %s, %s, %s, %s)""",
+            (*_translation_values(body), post_id, language),
+        )
+        answer = _read(connection, post_id, language)
+
+    _after_write()
+    return answer
+
+
+@router.put("/{post_id}/translations/{language}")
+def update_translation(
+    post_id: int, language: TranslationLanguage, body: TranslationBody, _=Depends(require_writer)
+):
+    with db.connect() as connection:
+        if not _translated(connection, post_id, language):
+            raise HTTPException(status_code=404, detail="no_such_translation")
+        if _slug_taken(connection, body.slug, post_id, language):
+            raise HTTPException(status_code=409, detail="slug_taken")
+
+        db.execute(
+            connection,
+            """UPDATE post_translations
+               SET slug = %s, title = %s, summary = %s, body = %s, draft = %s, reading_minutes = %s
+               WHERE post_id = %s AND language = %s""",
+            (*_translation_values(body), post_id, language),
+        )
+        answer = _read(connection, post_id, language)
+
+    _after_write()
+    return answer
+
+
+def _translation_values(body: TranslationBody) -> tuple:
+    return (body.slug, body.title, body.summary, body.body, body.draft, reading_minutes(body.body))
+
+
+@router.delete("/{post_id}/translations/{language}", status_code=204)
+def delete_translation(post_id: int, language: str, _=Depends(require_writer)):
+    with db.connect() as connection:
+        db.execute(
+            connection,
+            "DELETE FROM post_translations WHERE post_id = %s AND language = %s",
+            (post_id, language),
+        )
 
     _after_write()

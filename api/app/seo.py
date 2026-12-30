@@ -13,6 +13,13 @@ from . import config, db
 # document, so it paints as early as the page it becomes.
 FRONT_ROUTE = "/projects"
 
+# The language a reader gets when the browser asks for none the post is in.
+# web/src/services/language.js has the same rule.
+DEFAULT_LANGUAGE = "en"
+
+# How a language calls itself, in the feed's line about a translation.
+LANGUAGE_NAMES = {"en": "English", "it": "Italiano"}
+
 
 def _absolute(url: str) -> str:
     """A path the site serves, as an address a reader can fetch. A feed is read
@@ -37,6 +44,19 @@ def _element(name: str, value) -> str:
     return f"      <{name}>{escape(str(value))}</{name}>\n"
 
 
+def _translations(connection) -> dict[int, list[dict]]:
+    """The published translations of the published posts, by post id."""
+    found = {}
+    for row in db.rows(
+        connection,
+        """SELECT t.post_id, t.language, t.slug, t.updated_at
+           FROM post_translations t JOIN posts p ON p.id = t.post_id
+           WHERE t.draft = 0 AND p.draft = 0 ORDER BY t.language""",
+    ):
+        found.setdefault(row["post_id"], []).append(row)
+    return found
+
+
 def feed() -> str:
     """RSS 2.0, with the two extensions every reader understands: `dc:creator`
     for the byline and Media RSS for the cover.
@@ -52,6 +72,9 @@ def feed() -> str:
     a Markdown implementation in this process that agrees with the one in the
     browser — and two renderers that disagree is a feed that quietly publishes
     something the site does not show.
+
+    One item per post, in the language it was written in. A translation is a line
+    at the end of the description, so a subscriber gets the post once.
     """
     with db.connect() as connection:
         profile = db.one(connection, "SELECT name, headline, bio, avatar_url FROM profile WHERE id = 1")
@@ -60,6 +83,7 @@ def feed() -> str:
             """SELECT id, slug, title, summary, body, language, cover_url, published_on, updated_at
                FROM posts WHERE draft = 0 ORDER BY published_on DESC, id DESC LIMIT 40""",
         )
+        translated = _translations(connection)
         # One query for every tag in the feed rather than one per item: a
         # category list is the cheapest thing here and should not be forty round
         # trips.
@@ -82,6 +106,9 @@ def feed() -> str:
         link = f"{config.SITE_ORIGIN}/blog/{post['slug']}"
         stamp = datetime.combine(post["published_on"], datetime.min.time()).replace(tzinfo=timezone.utc)
         summary = post["summary"] or _first_paragraph(post["body"], 400)
+        for translation in translated.get(post["id"], []):
+            name = LANGUAGE_NAMES.get(translation["language"], translation["language"])
+            summary += f"\n\n{name}: {config.SITE_ORIGIN}/blog/{translation['slug']}"
 
         item = "    <item>\n"
         item += _element("title", post["title"])
@@ -145,29 +172,51 @@ def feed() -> str:
     )
 
 
-def routes() -> list[tuple[str, datetime | None]]:
-    """Every public page and when it last changed, where that is known. The sitemap
-    lists them, and they are the routes that have a prerendered document."""
+def _pages() -> list[tuple[str, datetime | None, dict[str, str]]]:
+    """Every public page, when it last changed, where that is known, and its path in
+    each language, for a post that has more than one."""
     with db.connect() as connection:
         posts = db.rows(
             connection,
-            "SELECT slug, updated_at FROM posts WHERE draft = 0 ORDER BY published_on DESC",
+            "SELECT id, slug, language, updated_at FROM posts WHERE draft = 0 ORDER BY published_on DESC",
         )
+        translated = _translations(connection)
     paths = ["/projects", "/art", "/cv", "/blog"]
     if config.BUTTONDOWN_API_KEY != "":
         paths.append("/privacy")
-    sections = [(path, None) for path in paths]
-    return sections + [(f"/blog/{row['slug']}", row["updated_at"]) for row in posts]
+    pages = [(path, None, {}) for path in paths]
+    for post in posts:
+        versions = [post, *translated.get(post["id"], [])]
+        languages = {row["language"]: f"/blog/{row['slug']}" for row in versions} if len(versions) > 1 else {}
+        pages += [(f"/blog/{row['slug']}", row["updated_at"], languages) for row in versions]
+    return pages
+
+
+def routes() -> list[tuple[str, datetime | None]]:
+    """Every public page and when it last changed. The sitemap lists them, and they
+    are the routes that have a prerendered document."""
+    return [(path, updated) for path, updated, _ in _pages()]
 
 
 def sitemap() -> str:
+    """The languages of a post are named here and not in its head, because srl's
+    route head writes a title and meta tags and no links. Each version lists every
+    version, itself included, which is what a search engine asks for."""
     entries = []
-    for path, updated in routes():
+    for path, updated, languages in _pages():
         lastmod = "" if updated is None else f"<lastmod>{updated.date().isoformat()}</lastmod>"
-        entries.append(f"  <url><loc>{escape(config.SITE_ORIGIN + path)}</loc>{lastmod}</url>")
+        alternates = dict(languages)
+        if DEFAULT_LANGUAGE in languages:
+            alternates["x-default"] = languages[DEFAULT_LANGUAGE]
+        links = "".join(
+            f'<xhtml:link rel="alternate" hreflang="{escape(language)}" href="{escape(config.SITE_ORIGIN + other)}" />'
+            for language, other in alternates.items()
+        )
+        entries.append(f"  <url><loc>{escape(config.SITE_ORIGIN + path)}</loc>{lastmod}{links}</url>")
     return (
         '<?xml version="1.0" encoding="utf-8"?>\n'
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"\n'
+        '        xmlns:xhtml="http://www.w3.org/1999/xhtml">\n'
         + "\n".join(entries)
         + "\n</urlset>\n"
     )

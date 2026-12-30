@@ -145,6 +145,17 @@ export interface CvSection {
   items: readonly CvItem[];
 }
 
+/** One language of a post, with what a link to it needs. */
+export interface PostVersion {
+  language: string;
+  slug: string;
+  title: string;
+  summary: string;
+  readingMinutes: number;
+  /** True for a translation of a draft as well, whatever its own flag says. */
+  draft: boolean;
+}
+
 export interface PostSummary {
   id: number;
   slug: string;
@@ -159,8 +170,10 @@ export interface PostSummary {
   readingMinutes: number;
   language: string;
   draft: boolean;
-  /** How many times the post has been opened, counted per reader per window. */
+  /** How many times the post has been opened in any language, counted per reader per window. */
   views: number;
+  /** Every language of the post, the original first. Read it through `versionsOf`. */
+  versions?: readonly PostVersion[];
 }
 
 export interface Post extends PostSummary {
@@ -168,6 +181,9 @@ export interface Post extends PostSummary {
   /** `coverUrl` as a link preview can decode it, or '' without a cover. */
   coverShareUrl: string;
 }
+
+/** What a translation says for itself. The rest is the post's own. */
+export type PostTranslation = Pick<Post, 'slug' | 'title' | 'summary' | 'body' | 'draft'>;
 
 /** One page of the blog list, and every tag the filter offers. */
 export interface PostList {

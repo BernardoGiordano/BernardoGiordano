@@ -128,7 +128,26 @@
     "notFound": "That post does not exist.",
     "count": "{shown} of {total}",
     "imageViewer": "Image, full screen",
-    "footnoteBack": "Back to reference {number}"
+    "footnoteBack": "Back to reference {number}",
+    "languages": "Language of this post",
+    "readIn": {
+      "it": "Leggi in italiano",
+      "en": "Read in English"
+    },
+    "languageName": {
+      "it": "Italiano",
+      "en": "English"
+    },
+    "addVersion": {
+      "it": "Add Italian version",
+      "en": "Add English version"
+    },
+    "deleteVersion": {
+      "it": "Delete the Italian version? The other one stays.",
+      "en": "Delete the English version? The other one stays."
+    },
+    "deleteAllVersions": "Delete this post in every language, permanently?",
+    "draftVersion": "{label} (draft)"
   },
   "newsletter": {
     "title": "Get new posts by email",
@@ -176,6 +195,8 @@
     "saving": "Saving",
     "saveFailed": "Could not save that. Try again.",
     "slugTaken": "Another post already uses that address.",
+    "languageTaken": "This post already has a version in that language.",
+    "translationHint": "The cover, the date and the tags are the original's.",
     "signedOut": "The session expired. Sign in again.",
     "tooLarge": "That file is too large.",
     "notAnImage": "That file is not a readable image.",

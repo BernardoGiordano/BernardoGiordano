@@ -24,6 +24,7 @@ export class RowTools extends SignalElement {
     canDelete: { type: Boolean, attribute: 'can-delete' },
     busy: { type: Boolean },
     name: { type: String },
+    question: { type: String },
   };
 
   canUp = false;
@@ -37,6 +38,9 @@ export class RowTools extends SignalElement {
 
   /** What the tools act on, for a reader who reaches them without the row in sight. */
   name = '';
+
+  /** What the confirmation asks, where the usual question does not say what goes. */
+  question = '';
 
   confirming = signal(false);
 
@@ -144,7 +148,7 @@ export class RowTools extends SignalElement {
   }
 
   get confirmLabel() {
-    return t('site.confirmDelete');
+    return this.question === '' ? t('site.confirmDelete') : this.question;
   }
 
   /**

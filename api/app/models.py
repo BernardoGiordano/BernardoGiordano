@@ -160,8 +160,20 @@ def cv_section_json(row, items) -> dict:
     }
 
 
+def version_json(row, draft: bool) -> dict:
+    """One language of a post, as the list and a link to it need it."""
+    return {
+        "language": row["language"],
+        "slug": row["slug"],
+        "title": row["title"],
+        "summary": row["summary"],
+        "readingMinutes": row["reading_minutes"],
+        "draft": draft,
+    }
+
+
 def post_json(
-    row, tags, include_body: bool, srcset: str = "", share: str = "", pixels: dict | None = None
+    row, tags, versions, include_body: bool, srcset: str = "", share: str = "", pixels: dict | None = None
 ) -> dict:
     body = {
         "id": row["id"],
@@ -180,6 +192,8 @@ def post_json(
         # is absent only when a caller selected the post table on its own, which
         # a reader of this shape should still be able to print.
         "views": int(row.get("views") or 0),
+        # Every language of the post that this reader may open, the original first.
+        "versions": versions,
     }
     if include_body:
         body["body"] = row["body"]
@@ -381,6 +395,16 @@ class PostPatch(BaseModel):
     publishedOn: date | None = None
     draft: bool | None = None
     tags: list[str] | None = None
+
+
+class TranslationBody(BaseModel):
+    """What a translation changes. The post keeps the cover, the date and the tags."""
+
+    slug: str = Field(max_length=200, pattern=r"^[a-z0-9]+(?:-[a-z0-9]+)*$")
+    title: str = Field(max_length=255)
+    summary: str = ""
+    body: str = ""
+    draft: bool = True
 
 
 class Credentials(BaseModel):

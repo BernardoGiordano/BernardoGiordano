@@ -35,6 +35,7 @@ export function listToText(list) {
 export function failureKey(error) {
   if (!(error instanceof ApiError)) return 'editor.saveFailed';
   if (error.code === 'slug_taken') return 'editor.slugTaken';
+  if (error.code === 'language_taken') return 'editor.languageTaken';
   if (error.status === 401 || error.status === 403) return 'editor.signedOut';
   if (error.status === 413) return 'editor.tooLarge';
   if (error.status === 415) return 'editor.notAnImage';

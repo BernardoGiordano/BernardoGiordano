@@ -22,9 +22,19 @@
           <span>{{ post.publishedOn | shortDate }}</span>
           <span *for="fact of facts(post); key: fact">{{ fact }}</span>
           <span *if="post.draft" class="draft">{{ t('blog.draft') }}</span>
+          <a
+            *for="version of otherVersions(post); key: version.language"
+            class="swap"
+            [href]="versionHref(version)"
+            [hreflang]="version.language"
+            [lang]="version.language"
+            (click)="pick($event, version)"
+            (auxclick)="pick($event, version)"
+            >{{ versionLabel(version) }}</a
+          >
         </p>
         <h2 class="item-title" [lang]="post.language">
-          <a class="item-target" [href]="'/blog/' + post.slug"><span class="item-name">{{ post.title | unbroken }}</span></a>
+          <a class="item-target" [href]="versionHref(post)"><span class="item-name">{{ post.title | unbroken }}</span></a>
         </h2>
         <p *if="post.summary" [lang]="post.language">{{ post.summary }}</p>
       </div>

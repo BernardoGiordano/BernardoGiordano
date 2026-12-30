@@ -9,11 +9,12 @@ import {
 
 import { BLOG } from '../services/blog-service.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
+import { LANGUAGE, postPath, versionsOf } from '../services/language.js';
 import { PixelCover } from '../components/pixel-cover.js';
 import { printPage } from '../entrance.js';
 import { tagPath } from '../routes.js';
 
-/** @import { PostList, PostSummary } from '../services/types.js' */
+/** @import { PostList, PostSummary, PostVersion } from '../services/types.js' */
 
 /** Thirty tags is five rows, which is why they are at the foot of the page and why
  * only twelve of them show until asked. */
@@ -66,8 +67,34 @@ export class BlogPage extends SignalElement {
     return routeParams.value.tag ?? '';
   }
 
+  /** One row per post, in the reader's language where the post has it. */
   get rows() {
-    return [...this.list.rows, ...this.#more.value];
+    const language = inject(LANGUAGE);
+    return [...this.list.rows, ...this.#more.value].map((post) => ({ ...post, ...language.versionFor(post) }));
+  }
+
+  /** @param {PostSummary} post */
+  otherVersions(post) {
+    return versionsOf(post).filter(({ slug }) => slug !== post.slug);
+  }
+
+  /** @param {PostVersion} version */
+  versionHref(version) {
+    return postPath(version.slug);
+  }
+
+  /** @param {PostVersion} version */
+  versionLabel(version) {
+    const label = t(`blog.readIn.${version.language}`);
+    return version.draft ? t('blog.draftVersion', { label }) : label;
+  }
+
+  /**
+   * @param {MouseEvent} event
+   * @param {PostVersion} version
+   */
+  pick(event, version) {
+    inject(LANGUAGE).pick(event, version);
   }
 
   get canEdit() {

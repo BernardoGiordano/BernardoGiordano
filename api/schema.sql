@@ -236,6 +236,28 @@ CREATE TABLE IF NOT EXISTS posts (
   KEY idx_posts_published (draft, published_on DESC)
 ) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
 
+-- A post in another language than the one it was written in. It holds only what a
+-- translation changes: the cover, the date and the tags are the post's own.
+--
+-- Its own table rather than more rows in `posts`, so that the list, the tag counts
+-- and the feed have one entry per post without asking for it. A slug has to be
+-- unique across both tables, and `posts._slug_taken` is what checks that.
+CREATE TABLE IF NOT EXISTS post_translations (
+  post_id         INT UNSIGNED NOT NULL,
+  language        VARCHAR(8)   NOT NULL,
+  slug            VARCHAR(200) NOT NULL,
+  title           VARCHAR(255) NOT NULL,
+  summary         TEXT         NOT NULL,
+  body            MEDIUMTEXT   NOT NULL,
+  draft           TINYINT(1)   NOT NULL DEFAULT 1,
+  reading_minutes SMALLINT     NOT NULL DEFAULT 0,
+  created_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  updated_at      DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (post_id, language),
+  UNIQUE KEY uq_post_translations_slug (slug),
+  CONSTRAINT fk_post_translations_post FOREIGN KEY (post_id) REFERENCES posts (id) ON DELETE CASCADE
+) ENGINE = InnoDB DEFAULT CHARSET = utf8mb4 COLLATE = utf8mb4_0900_ai_ci;
+
 -- Normalised, unlike the other list columns: this one is filtered on and counted,
 -- and a JSON array would make the tag rail a full scan.
 CREATE TABLE IF NOT EXISTS post_tags (
@@ -266,9 +288,9 @@ CREATE TABLE IF NOT EXISTS media (
 
 -- What has been looked at, as a counter per thing rather than a row per hit.
 -- Two scopes, and nothing else may be written: `tab`, whose ref is one of the
--- four section keys, and `post`, whose ref is a post's slug. The endpoint checks
--- the ref against that list and against the posts table, so a caller cannot
--- invent rows here by posting names nothing on the site is called.
+-- four section keys, and `post`, whose ref is a post's slug or a translation's. The
+-- endpoint checks the ref against that list and against the two post tables, so a
+-- caller cannot invent rows here by posting names nothing on the site is called.
 --
 -- No log behind it. A hit table would answer questions this site does not ask —
 -- when, from where, in what order — and would have to be aged out to stop

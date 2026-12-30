@@ -13,3 +13,4 @@ export { PostEditor } from './post-editor.js';
 export { ProfileForm } from './profile-form.js';
 export { ProjectEditor } from './project-editor.js';
 export { RowTools } from './row-tools.js';
+export { TranslationEditor } from './translation-editor.js';

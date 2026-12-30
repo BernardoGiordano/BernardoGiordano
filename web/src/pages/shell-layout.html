@@ -36,6 +36,22 @@
         </button>
         <button *if="canEdit" type="button" class="word" (click)="signOut()">{{ t('site.signOut') | lower }}</button>
 
+        <nav *if="versions.length" class="languages" [aria-label]="t('blog.languages')">
+          <a
+            *for="version of versions; key: version.language"
+            class="word"
+            [href]="versionHref(version)"
+            [hreflang]="version.language"
+            [lang]="version.language"
+            [aria-current]="version.slug === shownVersion ? 'true' : null"
+            [aria-label]="t('blog.languageName.' + version.language)"
+            [title]="t('blog.languageName.' + version.language)"
+            (click)="swap($event, version)"
+            (auxclick)="swap($event, version)"
+            >{{ version.language }}</a
+          >
+        </nav>
+
         <!-- Both icons are here, and the theme on screen hides its own. A prerendered
              document does not know which theme it will be read in. -->
         <button type="button" class="word theme-switch" (click)="switchTheme()">

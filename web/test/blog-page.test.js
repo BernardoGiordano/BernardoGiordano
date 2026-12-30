@@ -5,6 +5,7 @@ import { registerAppTemplateGlobals } from '../src/template-globals.js';
 import { BlogPage } from '../src/pages/blog-page.js';
 import { BLOG } from '../src/services/blog-service.js';
 import { EDIT_MODE } from '../src/services/edit-mode.js';
+import { LANGUAGE, Language } from '../src/services/language.js';
 
 /** @import { PostList, PostSummary } from '../src/services/types.js' */
 
@@ -33,6 +34,7 @@ let reads = [];
 describe('blog-page', () => {
   beforeEach(() => {
     reads = [];
+    provide(LANGUAGE, () => new Language({ languages: ['en'], userAgent: '' }));
     provide(EDIT_MODE, () => /** @type {import('../src/services/edit-mode.js').EditMode} */ (
       /** @type {unknown} */ ({ isOn: signal(false) })
     ));

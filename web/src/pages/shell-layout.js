@@ -18,11 +18,13 @@ import { SiteLinks } from '../components/site-links.js';
 import { keepPrinting } from '../entrance.js';
 import { EDIT_MODE } from '../services/edit-mode.js';
 import { KEYBOARD } from '../services/keyboard.js';
+import { LANGUAGE, postPath } from '../services/language.js';
 import { VISITS } from '../services/visits-service.js';
 import { TABS, tabAt } from '../tabs.js';
 import { switchTheme } from '../theme.js';
 
 /** @import { SiteSignals } from '../services/content-service.js' */
+/** @import { PostVersion } from '../services/types.js' */
 
 /**
  * How long the section counter waits before it is sent.
@@ -118,6 +120,28 @@ export class ShellLayout extends SignalElement {
 
   get hasNewsletter() {
     return this.site.newsletter.value;
+  }
+
+  /** The languages of the post on screen, in the bar so that they are in reach mid-text. */
+  get versions() {
+    return inject(LANGUAGE).versions.value;
+  }
+
+  get shownVersion() {
+    return inject(LANGUAGE).shown.value;
+  }
+
+  /** @param {PostVersion} version */
+  versionHref(version) {
+    return postPath(version.slug);
+  }
+
+  /**
+   * @param {MouseEvent} event
+   * @param {PostVersion} version
+   */
+  swap(event, version) {
+    void inject(LANGUAGE).swap(event, version);
   }
 
   switchTheme() {

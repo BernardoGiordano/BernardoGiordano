@@ -5,11 +5,12 @@ import { ART } from './services/art-service.js';
 import { BLOG } from './services/blog-service.js';
 import { CONTENT } from './services/content-service.js';
 import { CV } from './services/cv-service.js';
+import { LANGUAGE, postPath, versionsOf } from './services/language.js';
 import { PROJECTS } from './services/projects-service.js';
 import { LoginPage } from './pages/login-page.js';
 import { NotFoundPage } from './pages/not-found-page.js';
 
-/** @import { RouteDef, RouteResolver } from '@core/navigation/types.js' */
+/** @import { RouteDef, RouteMatch, RouteResolver } from '@core/navigation/types.js' */
 
 /*
  * The data each level renders, read inside the navigation (ADR-0145). The router
@@ -39,6 +40,38 @@ export const postList = ({ params, signal }) => inject(BLOG).list({ tag: params.
 
 /** @type {RouteResolver} */
 export const postBySlug = ({ params, signal }) => inject(BLOG).post(params.slug ?? '', signal);
+
+/**
+ * The post page and its parser. The parser loads with the page, so the post's body
+ * renders inside the navigation rather than after it.
+ */
+const loadPostPage = () =>
+  Promise.all([
+    import('./pages/post-page.js'),
+    import('./components/md-body.js').then((m) => m.loadMarkdown()),
+  ]).then(([m]) => m.PostPage);
+
+/**
+ * Sends a reader to the post in their language. The service keeps the post, so the
+ * resolver after this reads it from there. A draft stays where it was asked for, because
+ * only its author can.
+ *
+ * @param {Pick<RouteMatch, 'params'>} match
+ * @returns {Promise<true | string>}
+ */
+export async function inReadersLanguage({ params }) {
+  const language = inject(LANGUAGE);
+  if (!language.hasReader) return true;
+
+  // The page loads beside the post, and not after it. The route reports a failure.
+  loadPostPage().catch(() => {});
+  const slug = params.slug ?? '';
+  const post = await inject(BLOG).post(slug);
+  if (post === null || versionsOf(post).some((version) => version.slug === slug && version.draft)) return true;
+
+  const wanted = language.versionFor(post).slug;
+  return wanted === slug ? true : postPath(wanted);
+}
 
 /**
  * The blog list filtered to one tag, or the whole list for an empty name.
@@ -106,13 +139,8 @@ export function createRoutes() {
         },
         {
           path: 'blog/:slug',
-          // The parser loads with the page, so the post's body renders inside
-          // the navigation rather than after it.
-          load: () =>
-            Promise.all([
-              import('./pages/post-page.js'),
-              import('./components/md-body.js').then((m) => m.loadMarkdown()),
-            ]).then(([m]) => m.PostPage),
+          load: loadPostPage,
+          canActivate: inReadersLanguage,
           resolve: { post: postBySlug },
           head: postHead,
           canDeactivate: ({ element }) => mayLeave(element),

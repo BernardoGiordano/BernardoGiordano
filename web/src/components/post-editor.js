@@ -14,13 +14,13 @@ import { EditorElement } from './editor-element.js';
 import { ImageField } from './image-field.js';
 import { MdEditor } from './md-editor.js';
 import { BLOG } from '../services/blog-service.js';
+import { LANGUAGES } from '../services/language.js';
 import { dateInputValue, listToText, slugify, textToList, todayIso } from '../forms.js';
 
 /** @import { Post } from '../services/types.js' */
 
 const DAY = /^\d{4}-\d{2}-\d{2}$/u;
-const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
-const LANGUAGES = ['it', 'en'];
+export const SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/u;
 
 export class PostEditor extends EditorElement {
   static properties = {

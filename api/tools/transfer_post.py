@@ -1,7 +1,9 @@
-"""Move one blog post, its tags and its images from one database to another.
+"""Move one blog post, its translations, its tags and its images from one database
+to another.
 
-  export <slug> <dir>   write the post, its tags, its media rows and the WebP
-                        files it references into <dir>
+  export <slug> <dir>   write the post, its translations, its tags, its media rows
+                        and the WebP files they reference into <dir>. The slug is
+                        the original's
   import <dir>          apply that directory to whatever DB_* currently points at
 
 Both halves read the environment the application reads, so the direction is
@@ -14,7 +16,8 @@ original and mint different paths, so every link in the body would have to be
 rewritten. Copying the rows and the files verbatim keeps the body untouched.
 
 Idempotent on both keys the schema already declares unique: the post upserts on
-`slug`, each image upserts on `digest`, and the tags are replaced wholesale.
+`slug`, each image upserts on `digest`, and the tags and the translations are
+replaced wholesale.
 """
 
 import json
@@ -31,6 +34,7 @@ POST_COLUMNS = (
     "slug", "title", "summary", "body", "cover_url",
     "language", "published_on", "draft", "reading_minutes",
 )
+TRANSLATION_COLUMNS = ("language", "slug", "title", "summary", "body", "draft", "reading_minutes")
 MEDIA_COLUMNS = (
     "digest", "purpose", "base_path", "width", "height",
     "widths", "bytes", "original_name",
@@ -40,9 +44,9 @@ MEDIA_COLUMNS = (
 BASE_PATH = re.compile(r"/media/(\d{4}/\d{2}/[0-9a-f]{32})")
 
 
-def _referenced(post: dict) -> list:
-    found = BASE_PATH.findall(post["body"]) + BASE_PATH.findall(post["cover_url"])
-    return sorted(set(found))
+def _referenced(post: dict, translations: list) -> list:
+    texts = [post["cover_url"], post["body"], *(translation["body"] for translation in translations)]
+    return sorted({base for text in texts for base in BASE_PATH.findall(text)})
 
 
 def export(slug: str, target: Path):
@@ -57,7 +61,13 @@ def export(slug: str, target: Path):
 
         tags = [row["tag"] for row in db.rows(connection, "SELECT tag FROM post_tags WHERE post_id = %s ORDER BY tag", (post["id"],))]
 
-        bases = _referenced(post)
+        translations = db.rows(
+            connection,
+            f"SELECT {', '.join(TRANSLATION_COLUMNS)} FROM post_translations WHERE post_id = %s ORDER BY language",
+            (post["id"],),
+        )
+
+        bases = _referenced(post, translations)
         media = []
         if bases:
             placeholders = ", ".join(["%s"] * len(bases))
@@ -91,14 +101,18 @@ def export(slug: str, target: Path):
     for row in media:
         row["widths"] = db.as_list(row["widths"])
 
-    payload = {"post": post, "tags": tags, "media": media}
+    payload = {"post": post, "translations": translations, "tags": tags, "media": media}
     (target / "post.json").write_text(json.dumps(payload, ensure_ascii=False, indent=2), "utf-8")
-    print(f"{slug}: {len(tags)} tags, {len(media)} images, {written} files under {target}")
+    print(
+        f"{slug}: {len(translations)} translations, {len(tags)} tags, {len(media)} images, "
+        f"{written} files under {target}"
+    )
 
 
 def import_(source: Path):
     payload = json.loads((source / "post.json").read_text("utf-8"))
     post, tags, media = payload["post"], payload["tags"], payload["media"]
+    translations = payload.get("translations", [])
 
     # The files land before the rows: a row visible to a request whose image is
     # not on disk yet is a broken page, and the other order is only a row that
@@ -141,7 +155,16 @@ def import_(source: Path):
         for tag in tags:
             db.execute(connection, "INSERT INTO post_tags (post_id, tag) VALUES (%s, %s)", (post_id, tag))
 
-    print(f"{post['slug']}: post {post_id}, {len(tags)} tags, {len(media)} images, {copied} files into {config.MEDIA_ROOT}")
+        db.execute(connection, "DELETE FROM post_translations WHERE post_id = %s", (post_id,))
+        for translation in translations:
+            db.execute(
+                connection,
+                f"""INSERT INTO post_translations (post_id, {', '.join(TRANSLATION_COLUMNS)})
+                    VALUES (%s, {', '.join(['%s'] * len(TRANSLATION_COLUMNS))})""",
+                (post_id, *(translation[column] for column in TRANSLATION_COLUMNS)),
+            )
+
+    print(f"{post['slug']}: post {post_id}, {len(translations)} translations, {len(tags)} tags, {len(media)} images, {copied} files into {config.MEDIA_ROOT}")
 
 
 if __name__ == "__main__":
