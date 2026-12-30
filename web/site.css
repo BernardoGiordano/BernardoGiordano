@@ -1238,8 +1238,12 @@ md-body {
   border-bottom: 1px solid var(--ui-color-border);
   font-weight: 500;
   padding: 5px 2ch 5px 0;
-  text-align: start;
   vertical-align: top;
+}
+
+/* Markdown's `---:` sets `align` on the cell. */
+.prose-site :is(td, th):not([align]) {
+  text-align: start;
 }
 
 .prose-site th {
